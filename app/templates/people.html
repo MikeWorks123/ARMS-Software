@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% from "data_controls.html" import actions with context %}
+
+{% block title %}Users & Departments | RequestHub{% endblock %}
+{% block page_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/people.css') }}">
+{% endblock %}
+
+{% macro choice_fields(user=none) %}
+<label for="{{ 'role-' ~ user.id if user else 'new-role' }}">
+    Access role
+    <select id="{{ 'role-' ~ user.id if user else 'new-role' }}" name="role">
+        {% for role in ['requester', 'staff', 'admin'] + (['super_admin'] if current_user.role == 'super_admin' else []) %}
+        <option value="{{ role }}" {% if user and user.role == role %}selected{% endif %}>
+            {{ role|replace('_', ' ')|title }}
+        </option>
+        {% endfor %}
+    </select>
+</label>
+<label for="{{ 'duty-' ~ user.id if user else 'new-duty' }}">
+    Operational duty
+    <select id="{{ 'duty-' ~ user.id if user else 'new-duty' }}" name="duty">
+        <option value="">None</option>
+        {% for duty in duties %}
+        <option value="{{ duty }}" {% if user and user.duty == duty %}selected{% endif %}>
+            {{ duty|replace('_', ' ')|title }}
+        </option>
+        {% endfor %}
+    </select>
+</label>
+<label for="{{ 'department-' ~ user.id if user else 'new-department' }}">
+    Department
+    <select id="{{ 'department-' ~ user.id if user else 'new-department' }}" name="department_id">
+        <option value="">Unassigned</option>
+        {% for department in departments %}
+        <option value="{{ department.id }}" {% if user and user.department_id == department.id %}selected{% endif %}>
+            {{ department.name }}
+        </option>
+        {% endfor %}
+    </select>
+</label>
+{% endmacro %}
+
+{% block content %}
+<div class="people-page">
+    <div class="page-heading people-page-heading">
+        <h1>Users &amp; Departments</h1>
+    </div>
+
+    <div class="people-setup">
+        <details class="panel people-disclosure">
+            <summary>Add department</summary>
+            <form class="people-form" method="post">
+                {{ ui.csrf() }}
+                <input type="hidden" name="action" value="department">
+                <label for="department-name">
+                    Department name
+                    <input id="department-name" name="name" maxlength="120" required>
+                </label>
+                <div class="form-actions">
+                    <button class="btn btn-primary">Add department</button>
+                </div>
+            </form>
+        </details>
+
+        <details class="panel people-disclosure">
+            <summary>Create local user</summary>
+            <form class="people-form" method="post">
+                {{ ui.csrf() }}
+                <input type="hidden" name="action" value="create">
+                <label for="new-name">
+                    Name
+                    <input id="new-name" name="name" maxlength="150" autocomplete="name" required>
+                </label>
+                <label for="new-email">
+                    Company email
+                    <input id="new-email" type="email" name="email" maxlength="180" autocomplete="email" required>
+                </label>
+                <label for="new-password">
+                    Initial password
+                    <input id="new-password" type="password" name="password" minlength="12" autocomplete="new-password" required>
+                </label>
+                {{ choice_fields() }}
+                <p>Requesters see their own requests and those assigned to their duty. Staff can read all requests.</p>
+                <div class="form-actions">
+                    <button class="btn btn-primary">Create user</button>
+                </div>
+            </form>
+        </details>
+    </div>
+
+    <section class="panel people-directory" aria-labelledby="people-directory-heading">
+        <div class="people-directory-heading">
+            <div>
+                <h2 id="people-directory-heading">User Directory</h2>
+                <p>{{ page.total }} {{ 'user' if page.total == 1 else 'users' }}</p>
+            </div>
+            {{ actions('users', true) }}
+        </div>
+
+        <form class="filters people-filters" method="get" aria-label="Filter the user directory">
+            {{ ui.field('search', 'Name or email', 'search') }}
+            {{ ui.choices('department', 'Department', departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}
+            {{ ui.choices('active', 'Status', [('1', 'Active'), ('0', 'Inactive')]) }}
+            <div class="people-filter-actions">
+                {{ ui.filters_end() }}
+            </div>
+        </form>
+
+        <table class="people-table" aria-labelledby="people-directory-heading" role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">Name</th>
+                    <th scope="col" role="columnheader">Email</th>
+                    <th scope="col" role="columnheader">Department</th>
+                    <th scope="col" role="columnheader">Access Role</th>
+                    <th scope="col" role="columnheader">Duty</th>
+                    <th scope="col" role="columnheader">Status</th>
+                    <th scope="col" role="columnheader">Actions</th>
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                {% for user in page.items %}
+                {% set can_edit = user.role != 'super_admin' or current_user.role == 'super_admin' %}
+                <tr id="directory-user-{{ user.id }}" class="people-entry" role="row" tabindex="-1">
+                    <th class="people-name" scope="row" role="rowheader">{{ user.name }}</th>
+                    <td class="people-email" role="cell">
+                        <span class="people-cell-label" aria-hidden="true">Email</span>{{ user.email }}
+                    </td>
+                    <td class="people-department" role="cell">
+                        <span class="people-cell-label" aria-hidden="true">Department</span>{{ user.department.name if user.department else 'Unassigned' }}
+                    </td>
+                    <td role="cell">
+                        <span class="people-cell-label" aria-hidden="true">Access role</span>
+                        <span class="people-badge">{{ user.role|replace('_', ' ')|title }}</span>
+                    </td>
+                    <td role="cell">
+                        <span class="people-cell-label" aria-hidden="true">Duty</span>
+                        {{ user.duty|replace('_', ' ')|title if user.duty else 'None' }}
+                    </td>
+                    <td role="cell">
+                        <span class="people-cell-label" aria-hidden="true">Status</span>
+                        <span class="people-badge {{ 'people-badge-active' if user.is_active else 'people-badge-inactive' }}">
+                            {{ 'Active' if user.is_active else 'Inactive' }}
+                        </span>
+                    </td>
+                    <td class="people-action" role="cell">
+                        {% if can_edit %}
+                        <a class="btn btn-secondary people-edit-button" href="#edit-access-{{ user.id }}"
+                           aria-label="Edit access for {{ user.name }}">Edit access</a>
+                        {% else %}
+                        <span class="people-badge people-badge-inactive">Restricted</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% if can_edit %}
+                <tr class="people-editor" id="edit-access-{{ user.id }}" role="row" tabindex="-1">
+                    <td colspan="7" role="cell">
+                        <div class="people-editor-heading">
+                            <h3>Edit access for {{ user.name }}</h3>
+                            <a href="#directory-user-{{ user.id }}" class="people-close-editor">Close editor</a>
+                        </div>
+                        <form class="people-form people-access-form" method="post">
+                            {{ ui.csrf() }}
+                            <input type="hidden" name="action" value="access">
+                            <input type="hidden" name="user_id" value="{{ user.id }}">
+                            {{ choice_fields(user) }}
+                            <label for="status-{{ user.id }}">
+                                Status
+                                <select id="status-{{ user.id }}" name="active">
+                                    <option value="1" {% if user.is_active %}selected{% endif %}>Active</option>
+                                    <option value="0" {% if not user.is_active %}selected{% endif %}>Inactive</option>
+                                </select>
+                            </label>
+                            {% if not user.password_hash and not user.microsoft_oid %}
+                            <label for="initial-password-{{ user.id }}">
+                                Initial password
+                                <input type="password" id="initial-password-{{ user.id }}" name="initial_password"
+                                       minlength="12" autocomplete="new-password">
+                            </label>
+                            {% endif %}
+                            <label for="reason-{{ user.id }}" class="people-wide-field">
+                                Reason
+                                <input id="reason-{{ user.id }}" name="reason" maxlength="300" required>
+                            </label>
+                            <div class="form-actions people-wide-field">
+                                <button class="btn btn-primary">Save access</button>
+                            </div>
+                        </form>
+                    </td>
+                </tr>
+                {% endif %}
+                {% else %}
+                <tr class="people-no-results" role="row"><td colspan="7" role="cell">No matching users.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {{ ui.paging(page) }}
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block content %}
+<h1>Waiting for my approval</h1>
+<section class="panel">
+    <form class="filters">{{ ui.field('search','Reference or title') }}{{ ui.filters_end() }}</form>
+    <div class="table-scroll">
+        <table>
+            <tr>
+                <th>Request</th>
+                <th>Title</th>
+                <th>Requester</th>
+                <th>Stage</th>
+                <th>Waiting since (UTC)</th>
+            </tr>
+            {% for s in page.items %}
+            <tr>
+                <td><a href="{{ url_for('requests_bp.track_request',request_id=s.request_id) }}">{{ s.item.reference_no }}</a>
+                </td>
+                <td>{{ s.item.title }}</td>
+                <td>{{ s.item.requester.name }}</td>
+                <td>{{ s.stage }}</td>
+                <td>{{ s.waiting_since|utcstamp }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5">No requests are waiting for your approval.</td>
+            </tr>
+            {% endfor %}</table>
+    </div>{{ ui.paging(page) }}</section>
+{% endblock %}

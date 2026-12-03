@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "catalog_controls.html" import availability_button with context %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Inventory | RequestHub{% endblock %}
+{% from "data_controls.html" import actions with context %}
+{% block content %}
+{% set can_manage = allowed('supplies') %}
+<div class="page-heading"><h1>Inventory</h1>{{ actions('inventory', can_manage) }}</div>
+{% if can_manage %}
+<section class="panel form-panel"><h2>Add office supply</h2>
+    <form method="post" action="{{ url_for('admin.add_supply') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Item name<input name="name" maxlength="180" required></label>
+        <label>SKU (optional)<input name="sku" maxlength="50"></label>
+        <label>Unit<input name="unit" maxlength="30" value="pcs" required></label>
+        <label>Opening quantity<input type="number" name="quantity_on_hand" min="0" value="0" required></label>
+        <div class="form-actions"><button class="btn btn-primary">Add supply</button></div>
+    </form>
+</section>
+{% endif %}
+<section class="panel"><h2>Stock levels</h2><form class="filters">{{ ui.field('search','Item name or SKU') }}{{ ui.choices('active','Status',[('1','Active'),('0','Unavailable')]) }}{{ ui.choices('stock','Stock',[('available','Available'),('low','At reorder level or below'),('out','Out of stock')]) }}{{ ui.choices('order','Sort',[('name','Name A–Z'),('name_desc','Name Z–A'),('stock','Lowest available stock')]) }}{{ ui.filters_end() }}</form><div class="table-scroll"><table>
+    <thead><tr><th>Item</th><th>SKU</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder level</th>
+        {% if can_manage %}<th>Receive stock</th><th>Availability</th>{% endif %}
+    </tr></thead>
+    <tbody>{% for item in items %}
+    <tr><td>{% if can_manage %}<a href="{{ url_for('portal.edit_entry',catalog='inventory',entry_id=item.id) }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</td><td>{{ item.sku or '—' }}</td><td>{{ item.quantity_on_hand or 0 }} {{ item.unit }}</td>
+        <td>{{ item.reserved_quantity }}</td><td>{{ item.available_quantity if item.is_active else 0 }} {{ item.unit }}</td>
+        <td>{{ item.reorder_level }}</td>
+        {% if can_manage %}<td><form method="post" action="{{ url_for('admin.receive_stock', item_id=item.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="number" name="quantity" aria-label="Quantity received for {{ item.name }}" min="1" required>
+            <button class="btn btn-secondary">Receive</button>
+        </form></td><td>{{ 'Active' if item.is_active else 'Inactive' }}{{ availability_button('inventory', item) }}</td>{% endif %}
+    </tr>{% else %}<tr><td colspan="{{ 8 if can_manage else 6 }}">No office supplies recorded.</td></tr>{% endfor %}</tbody>
+</table></div>{{ ui.paging(page) }}</section>
+{% endblock %}

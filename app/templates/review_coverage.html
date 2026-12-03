@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Approval Coverage | RequestHub{% endblock %}
+{% block content %}
+<h1>Approval coverage</h1>
+{% macro person(field, label, excluded_id=none) %}
+<label>{{ label }}
+    <select name="{{ field }}" required>
+        <option value="">Select a person</option>
+        {% for user in people %}
+        {% if user.id != excluded_id %}
+        <option value="{{ user.id }}">{{ user.name }} · {{ user.email }}{% if user.department %} · {{ user.department.name }}{% endif %}</option>
+        {% endif %}
+        {% endfor %}
+    </select>
+</label>
+{% endmacro %}
+<section class="panel form-panel">
+    <h2>Schedule backup coverage</h2>
+    <p>During the coverage period, the backup can act on stages the primary reviewer could approve. Department restrictions still apply.</p>
+    <form method="post">
+        {{ ui.csrf() }}
+        <input type="hidden" name="action" value="delegate">
+        {{ person("primary_id", "Primary reviewer") }}
+        {{ person("backup_id", "Backup reviewer") }}
+        <label>Begins (UTC)<input type="datetime-local" name="starts_at" required></label>
+        <label>Ends (UTC)<input type="datetime-local" name="ends_at" required></label>
+        <label>Reason<input name="reason" maxlength="300" required></label>
+        <button type="submit" class="btn btn-primary">Schedule coverage</button>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>Waiting approval stages</h2>
+    <p>{{ overdue_count }} waiting for 48 hours or longer.</p>
+    <form method="post">
+        {{ ui.csrf() }}
+        <input type="hidden" name="action" value="escalate">
+        <button type="submit" class="btn btn-secondary">Notify administrators of overdue stages</button>
+    </form>
+    <form class="filters">
+        {{ ui.field("search", "Reference or title") }}
+        {{ ui.choices("status", "Show", [("overdue", "Overdue only")]) }}
+        {{ ui.filters_end() }}
+    </form>
+    {% for step in page.items %}
+    <details class="record">
+        <summary>{{ step.item.reference_no }} · {{ step.item.title }} · Stage {{ step.stage }}</summary>
+        <p>Assigned to {{ step.coverage.assignee.name if step.coverage and step.coverage.assignee else (step.email or step.duty) }}.
+        {% if step.waiting_since %}Waiting since {{ step.waiting_since|utcstamp }} UTC.{% endif %}
+        {% if step.coverage and step.coverage.escalated_at %}Administrators notified {{ step.coverage.escalated_at|utcstamp }} UTC.{% endif %}</p>
+        <p><a href="{{ url_for('requests_bp.track_request', request_id=step.request_id) }}">Open request {{ step.item.reference_no }}</a></p>
+        <form class="form-panel" method="post">
+            {{ ui.csrf() }}
+            <input type="hidden" name="action" value="reassign">
+            <input type="hidden" name="request_id" value="{{ step.request_id }}">
+            <input type="hidden" name="step_id" value="{{ step.id }}">
+            {{ person("assignee_id", "New approver", step.item.requester_id) }}
+            <label>Reassignment reason<input name="reason" maxlength="300" required></label>
+            <button type="submit" class="btn btn-primary">Reassign stage</button>
+        </form>
+    </details>
+    {% else %}
+    <p>No matching approval stages.</p>
+    {% endfor %}
+    {{ ui.paging(page) }}
+</section>
+
+<section class="panel">
+    <h2>Recent coverage periods</h2>
+    {% for entry in delegations %}
+    <details class="record">
+        <summary>{{ entry.primary.name }} → {{ entry.backup.name }} · {{ entry.starts_at|utcstamp }} to {{ entry.ends_at|utcstamp }} UTC{% if entry.revoked_at %} · Ended early{% endif %}</summary>
+        <p>{{ entry.reason }}</p>
+        {% if not entry.revoked_at %}
+        <form class="form-panel" method="post">
+            {{ ui.csrf() }}
+            <input type="hidden" name="action" value="revoke">
+            <input type="hidden" name="delegation_id" value="{{ entry.id }}">
+            <label>Reason for ending coverage<input name="reason" maxlength="300" required></label>
+            <button type="submit" class="btn btn-secondary">End coverage</button>
+        </form>
+        {% endif %}
+    </details>
+    {% else %}
+    <p>No coverage periods recorded.</p>
+    {% endfor %}
+</section>
+{% endblock %}

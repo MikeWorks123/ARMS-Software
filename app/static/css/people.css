@@ -1,0 +1,311 @@
+.people-page {
+    container-type: inline-size;
+    container-name: people-page;
+}
+
+.people-page-heading h1,
+.people-directory-heading h2 {
+    margin: 0;
+}
+
+.people-setup {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.people-disclosure {
+    padding: 0;
+    margin: 0;
+}
+
+.people-disclosure summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+    min-height: 54px;
+    padding: 12px 18px;
+    border-radius: 12px;
+    color: var(--text);
+}
+
+.people-disclosure summary::-webkit-details-marker {
+    display: none;
+}
+
+.people-disclosure summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin: 0 3px 4px 12px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+}
+
+.people-disclosure[open] summary::after {
+    margin-bottom: 0;
+    transform: rotate(225deg);
+}
+
+.people-disclosure[open] summary {
+    border-radius: 12px 12px 0 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.people-disclosure summary:hover {
+    background: #f4f7fc;
+}
+
+.people-form {
+    display: grid;
+    gap: 13px 16px;
+}
+
+.people-disclosure .people-form {
+    padding: 16px 18px 18px;
+}
+
+.people-form label,
+.people-filters label {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.people-form p,
+.people-form .form-actions {
+    margin: 0;
+}
+
+.people-directory-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin-bottom: 16px;
+}
+
+.people-directory-heading p {
+    margin: 5px 0 0;
+}
+
+.people-directory-heading .form-actions {
+    margin: 0;
+}
+
+.people-filters {
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.people-filters label {
+    flex: 1 1 120px;
+}
+
+.people-filters label:first-child {
+    flex-basis: 180px;
+}
+
+.people-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 1px;
+}
+
+.people-filter-actions a,
+.people-close-editor {
+    color: var(--blue);
+}
+
+.people-table {
+    min-width: 0;
+    table-layout: auto;
+}
+
+.people-table th,
+.people-table td {
+    overflow-wrap: anywhere;
+}
+
+.people-table .people-name {
+    background: inherit;
+    color: var(--text);
+    font-size: 13px;
+    text-transform: none;
+}
+
+.people-cell-label {
+    display: none;
+}
+
+.people-badge {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #e8effb;
+    color: #183867;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.people-badge-active {
+    background: #e1f5e9;
+    color: #155d38;
+}
+
+.people-badge-inactive {
+    background: #e9edf3;
+    color: #475569;
+}
+
+.people-table .people-edit-button {
+    color: var(--text);
+    white-space: nowrap;
+}
+
+.people-edit-button:hover {
+    background: #dce7f5;
+}
+
+.people-table .people-editor {
+    display: none;
+}
+
+.people-table .people-editor:target {
+    display: table-row;
+    scroll-margin-block: 16px;
+}
+
+.people-editor td {
+    padding: 17px;
+    border-bottom: 1px solid #b9cdef;
+    background: #f0f5ff;
+}
+
+.people-editor-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+
+.people-editor-heading h3 {
+    margin: 0;
+    font-size: 15px;
+}
+
+.people-access-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.people-wide-field {
+    grid-column: 1 / -1;
+}
+
+@container people-page (max-width: 700px) {
+    .people-setup {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .people-directory {
+        padding: 15px;
+    }
+
+    .people-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+
+    .people-filters label:first-child,
+    .people-filter-actions {
+        grid-column: 1 / -1;
+    }
+
+    .people-filters input,
+    .people-filters select {
+        min-width: 0;
+    }
+
+    .people-table,
+    .people-table tbody {
+        display: block;
+    }
+
+    .people-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .people-table .people-entry {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px 13px;
+        padding: 13px;
+        margin-bottom: 8px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+    }
+
+    .people-table th,
+    .people-table td {
+        padding: 0;
+        border: 0;
+    }
+
+    .people-name,
+    .people-email,
+    .people-department {
+        grid-column: 1 / -1;
+    }
+
+    .people-table .people-name {
+        font-size: 15px;
+    }
+
+    .people-cell-label {
+        display: block;
+        margin-bottom: 3px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .people-table .people-action {
+        justify-self: end;
+        align-self: end;
+    }
+
+    .people-table .people-editor:target,
+    .people-table .people-editor td,
+    .people-table .people-no-results,
+    .people-table .people-no-results td {
+        display: block;
+    }
+
+    .people-table .people-editor td {
+        padding: 13px;
+        margin: 0 0 10px;
+        border-radius: 10px;
+    }
+
+    .people-access-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -1,0 +1,7 @@
+{% macro availability_button(catalog, entry) %}
+<form method="post" action="{{ url_for('admin.set_availability', catalog=catalog, entry_id=entry.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="active" value="{{ 0 if entry.is_active else 1 }}">
+    <button class="btn btn-secondary">{{ 'Make unavailable' if entry.is_active else 'Make available' }}</button>
+</form>
+{% endmacro %}

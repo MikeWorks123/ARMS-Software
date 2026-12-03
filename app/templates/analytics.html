@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block content %}
+<h1>Analytics</h1>
+<section class="panel">
+    <form class="filters">{{ ui.field('from','From','date') }}{{ ui.field('to','Through','date') }}{{ ui.choices('department','Department',departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}{{ ui.choices('type','Type',[('vehicle','Vehicle'),('supplies','Supplies'),('travel','Travel')]) }}{{ ui.filters_end() }}</form>
+    <h2>{{ total }} requests</h2>
+    <div class="detail-grid">
+        {% for heading,rows in [('By type',by_type),('By status',by_status)] %}
+        <div>
+            <h3>{{ heading }}</h3>
+            {% for label,n in rows %}
+            <p>{{ label|title }} · {{ n }}</p>
+            <progress max="{{ total }}" value="{{ n }}">
+            </progress>
+            {% else %}
+            <p>No requests in this period.</p>
+            {% endfor %}</div>
+        {% endfor %}</div>
+</section>
+{% include "operational_metrics.html" %}
+<section class="panel">
+    <h2>Monthly submissions</h2>
+    <table>
+        <tr>
+            <th>Month</th>
+            <th>Requests</th>
+        </tr>
+        {% for y,m,n in volume %}
+        <tr>
+            <td>{{ '%04d-%02d'|format(y,m) }}</td>
+            <td>{{ n }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="2">No submissions.</td>
+        </tr>
+        {% endfor %}</table>
+</section>
+<section class="panel">
+    <h2>Monthly supplies collected by department</h2>
+    <div class="table-scroll">
+        <table>
+            <tr>
+                <th>Month</th>
+                <th>Department</th>
+                <th>Item</th>
+                <th>Collected</th>
+            </tr>
+            {% for y,m,dep,label,unit,n in usage %}
+            <tr>
+                <td>{{ '%04d-%02d'|format(y,m) }}</td>
+                <td>{{ dep or 'Unassigned' }}</td>
+                <td>{{ label }}</td>
+                <td>{{ n }} {{ unit }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4">No pickups in this period.</td>
+            </tr>
+            {% endfor %}</table>
+    </div>
+</section>
+{% endblock %}

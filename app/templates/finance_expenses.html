@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block content %}
+<div class="page-heading"><h1>Travel expenses</h1><a href="{{ url_for('requests_bp.track_request',request_id=item.id) }}">{{ item.reference_no }} · Request and receipts</a></div>
+<section class="panel">
+    <dl><dt>Approved estimate</dt><dd>{{ item.travel_details.estimated_cost or 0 }}</dd>
+    {% if settlement %}<dt>Actual expenses</dt><dd>{{ settlement.total }}</dd><dt>Variance</dt><dd>{{ '%.2f'|format(settlement.total-(item.travel_details.estimated_cost or 0)) }}</dd>
+    <dt>Settlement status</dt><dd>{{ settlement.status }}</dd>
+    {% if settlement.notes %}<dt>Notes</dt><dd>{{ settlement.notes }}</dd>{% endif %}
+    {% if settlement.review_note %}<dt>Finance note</dt><dd>{{ settlement.review_note }}</dd>{% endif %}
+    {% if settlement.payment_reference %}<dt>Payment reference</dt><dd>{{ settlement.payment_reference }}</dd>{% endif %}{% endif %}</dl>
+    {% if settlement and settlement.expenses %}<div class="table-scroll"><table>
+        <thead><tr><th scope="col">Date</th><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Amount</th></tr></thead>
+        <tbody>{% for e in settlement.expenses %}<tr><td>{{ e.expense_date }}</td><td>{{ e.category }}</td><td>{{ e.description }}</td><td>{{ e.amount }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+</section>
+{% if current_user.id == item.requester_id and item.status in ('Approved','Completed') and (not settlement or settlement.status=='Returned') and item.travel_details.return_date<=today %}
+{% macro expense(line=none) %}<fieldset class="expense-entry">
+    <legend>Expense line</legend>
+    <label>Date<input type="date" name="expense_date" max="{{ today }}" value="{{ line.expense_date if line else '' }}"></label>
+    <label>Category<select name="category">{% for c in categories %}<option {% if line and c==line.category %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Description<input name="description" maxlength="250" value="{{ line.description if line else '' }}"></label>
+    <label>Amount<input type="number" name="amount" min="0" step=".01" value="{{ line.amount if line else '' }}"></label>
+    <button class="btn btn-secondary" type="button" data-remove-line>Remove line</button>
+</fieldset>{% endmacro %}
+<section class="panel form-panel">
+    <h2>Submit actual expenses</h2>
+    <p>Attach receipts from the request page. Enter a zero amount if there were no expenses.</p>
+    <form method="post">{{ ui.csrf() }}
+        <input type="hidden" name="action" value="submit">
+        <div id="expense-lines">{% for e in (settlement.expenses if settlement else []) %}{{ expense(e) }}{% else %}{{ expense() }}{% endfor %}</div>
+        <template id="expense-template">{{ expense() }}</template>
+        <button type="button" class="btn btn-secondary" id="add-expense">Add expense</button>
+        <label>Notes<textarea name="notes" maxlength="1000">{{ settlement.notes if settlement else '' }}</textarea></label>
+        <div class="form-actions"><button class="btn btn-primary">Submit to finance</button></div>
+    </form>
+</section>
+<script defer src="{{ url_for('static',filename='js/expenses.js') }}"></script>
+{% endif %}
+{% if allowed('finance') and current_user.id!=item.requester_id and settlement %}
+    {% if settlement.status=='Submitted' %}
+    <section class="panel form-panel"><h2>Finance review</h2><form method="post">{{ ui.csrf() }}
+        <label>Review note (required if returning, over estimate, or over budget)<textarea name="review_note" maxlength="1000"></textarea></label>
+        <div class="form-actions"><button class="btn btn-primary" name="action" value="approve">Approve expenses</button>
+        <button class="btn btn-secondary" name="action" value="return">Return for correction</button></div>
+    </form></section>
+    {% elif settlement.status=='Approved for payment' %}
+    <section class="panel form-panel"><h2>Reimbursement</h2><form method="post">{{ ui.csrf() }}
+        <label>Payment reference<input name="reference" required maxlength="100"></label>
+        <div class="form-actions"><button class="btn btn-primary" name="action" value="pay">Mark paid</button></div>
+    </form></section>
+    {% endif %}
+{% endif %}
+{% endblock %}

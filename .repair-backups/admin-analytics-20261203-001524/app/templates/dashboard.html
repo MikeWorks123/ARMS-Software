@@ -1,0 +1,87 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard | RequestHub{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Good day, {{ current_user.name }}!</h1>
+        <p>Here is an overview of your company requests.</p>
+    </div>
+    <a class="btn btn-primary"
+       href="{{ url_for('desk.catalog') }}">
+       + New Request
+    </a>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon blue">▤</div>
+        <span>Total Requests</span>
+        <h2>{{ total }}</h2>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon orange">◷</div>
+        <span>Pending Approval</span>
+        <h2>{{ pending }}</h2>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon green">✓</div>
+        <span>Approved</span>
+        <h2>{{ approved }}</h2>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon red">×</div>
+        <span>Rejected</span>
+        <h2>{{ rejected }}</h2>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Recent Requests</h2>
+            <p>Monitor your latest submissions.</p>
+        </div>
+        <a href="{{ url_for('requests_bp.list_requests') }}">View all →</a>
+    </div>
+
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Request</th>
+                    <th>Type</th>
+                    <th>Date Submitted</th>
+                    <th>Status</th>
+                    <th>Tracking</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in requests %}
+                <tr>
+                    <td><strong>{{ item.reference_no }}</strong></td>
+                    <td>{{ item.title }}</td>
+                    <td>{{ item.request_type|title }}</td>
+                    <td>{{ item.created_at.strftime('%d %b %Y') }}</td>
+                    <td>
+                        <span class="status {{ item.status|lower|replace(' ', '-') }}">
+                            {{ item.status }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('requests_bp.track_request', request_id=item.id) }}">
+                            View details
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6">No requests submitted yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

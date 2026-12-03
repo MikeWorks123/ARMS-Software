@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}All Requests | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>All Requests</h1></div>
+<section class="panel">
+    <form class="filters" method="get">
+        <label>Reference, title or requester<input type="search" name="search" value="{{ search }}"></label>
+        <label>Type<select name="type"><option value="">All types</option>
+            {% for value in ('vehicle', 'travel', 'supplies') %}
+            <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ value|title }}</option>
+            {% endfor %}
+        </select></label>
+        <label>Status<select name="status"><option value="">All statuses</option>
+            {% for value in ('Draft', 'Submitted', 'Pending Approval', 'Approved', 'Rejected', 'In Progress', 'Completed', 'Cancelled') %}
+            <option {% if status == value %}selected{% endif %}>{{ value }}</option>
+            {% endfor %}
+        </select></label>
+        {{ ui.field('from','From','date') }}{{ ui.field('to','Through','date') }}
+        {{ ui.choices('department','Department',departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}
+        {{ ui.choices('mine','Owner',[('1','My requests')]) }}{{ ui.choices('order','Sort',[('oldest','Oldest first'),('newest','Newest first')]) }}{{ ui.filters_end() }}
+    </form>
+    <div class="table-scroll"><table>
+        <thead><tr><th>Reference</th><th>Title</th><th>Requester</th><th>Type</th><th>Status</th><th>Submitted</th></tr></thead>
+        <tbody>{% for item in page.items %}
+            <tr><td><a href="{{ url_for('requests_bp.track_request', request_id=item.id) }}">{{ item.reference_no }}</a></td>
+                <td>{{ item.title }}</td><td>{{ item.requester.name }}</td><td>{{ item.request_type|title }}</td><td>{{ item.status }}</td>
+                <td>{{ item.created_at.strftime('%d %b %Y') }}</td></tr>
+        {% else %}<tr><td colspan="6">No matching requests.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {{ ui.paging(page) }}
+</section>
+{% endblock %}

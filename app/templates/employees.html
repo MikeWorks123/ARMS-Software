@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Employee Directory | RequestHub{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/employees.css') }}">{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div>
+        <h1>Employee Directory</h1>
+        <p>Read-only employee records from the central directory.</p>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('operations.people') }}">Users and Departments</a>
+</header>
+<section class="panel" aria-labelledby="employee-records">
+    <div class="employee-list-heading">
+        <h2 id="employee-records">Employee records</h2>
+        <span>{{ page.total }} {{ 'match' if page.total == 1 else 'matches' }}</span>
+    </div>
+    <form class="filters" method="get" aria-label="Filter employees">
+        {{ ui.field('search', 'Employee ID, name, email or title', 'search') }}
+        {{ ui.choices('department', 'Department', departments) }}
+        {{ ui.choices('status', 'Employment status', statuses) }}
+        {{ ui.filters_end() }}
+    </form>
+    <div class="table-scroll employee-table-wrap" role="region" aria-labelledby="employee-records" tabindex="0">
+        <table class="employee-table">
+            <thead>
+                <tr>
+                    <th scope="col">Employee</th>
+                    <th scope="col">Employee ID</th>
+                    <th scope="col">Work email</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Job title</th>
+                    <th scope="col">Supervisor</th>
+                    <th scope="col">Employment status</th>
+                    <th scope="col">Source updated (UTC)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for employee, supervisor_name in page.items %}
+                <tr>
+                    <th scope="row">{{ employee.full_name }}</th>
+                    <td>{{ employee.employee_id }}</td>
+                    <td>{{ employee.work_email or '—' }}</td>
+                    <td>{{ employee.department or '—' }}</td>
+                    <td>{{ employee.job_title or '—' }}</td>
+                    <td>{{ supervisor_name or employee.supervisor_name or employee.supervisor_employee_id or '—' }}</td>
+                    <td><span class="employee-status{% if employee.employment_status|lower == 'active' %} employee-status-active{% elif employee.employment_status|lower == 'inactive' %} employee-status-inactive{% endif %}">{{ employee.employment_status }}</span></td>
+                    <td>{% if employee.source_updated_at %}{{ employee.source_updated_at|utcstamp }}{% else %}—{% endif %}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="employee-empty">
+                    {% if request.args.get('search') or request.args.get('department') or request.args.get('status') %}
+                    No employees match these filters.
+                    {% elif page.page > 1 %}
+                    No employee records on this page.
+                    {% else %}
+                    No employee records yet. Records will appear here once the directory is populated.
+                    {% endif %}
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ ui.paging(page) }}
+</section>
+{% endblock %}

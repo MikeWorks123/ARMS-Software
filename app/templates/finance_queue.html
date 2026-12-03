@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block content %}
+<h1>Travel settlements</h1>
+<section class="panel">
+    <form class="filters">{{ ui.choices('status','Status',[('Submitted','Submitted'),('Returned','Returned'),('Approved for payment','Approved for payment'),('Paid','Paid'),('Settled','Settled')]) }}{{ ui.filters_end() }}</form>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Request</th><th scope="col">Traveler</th><th scope="col">Estimate</th><th scope="col">Actual</th><th scope="col">Variance</th><th scope="col">Status</th></tr></thead>
+        <tbody>{% for s in page.items %}<tr>
+            <th scope="row"><a href="{{ url_for('finance.expenses',key=s.request_id) }}">{{ s.item.reference_no }}</a></th>
+            <td>{{ s.item.requester.name }}</td><td>{{ s.item.travel_details.estimated_cost or 0 }}</td><td>{{ s.total }}</td>
+            <td>{{ '%.2f'|format(s.total-(s.item.travel_details.estimated_cost or 0)) }}</td><td>{{ s.status }}</td>
+        </tr>{% else %}<tr><td colspan="6">No matching settlements.</td></tr>{% endfor %}</tbody>
+    </table></div>{{ ui.paging(page) }}
+</section>
+{% endblock %}

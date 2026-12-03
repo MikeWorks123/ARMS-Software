@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block content %}
+<h1>Approval rules</h1>
+<section class="panel form-panel">
+    <h2>Add approval stage</h2>
+    <p>Requests use their department’s matching stages, then general rules if none match. With no matching rule, another administrator can approve.</p>
+    <form method="post">{{ ui.csrf() }}<label>Request type<select name="type">
+                {% for k in ['vehicle','supplies','travel'] %}
+                <option>{{ k }}</option>
+                {% endfor %}</select>
+        </label>
+        <label>Department<select name="department_id">
+                <option value="">General rule</option>
+                {% for d in departments %}
+                <option value="{{ d.id }}">{{ d.name }}</option>
+                {% endfor %}</select>
+        </label>
+        <label>Stage number<input type="number" min="1" name="stage" value="1" required>
+        </label>
+        <label>Approver duty<select name="duty">
+                {% for d in ['admin']+duties|list %}
+                <option>{{ d }}</option>
+                {% endfor %}</select>
+        </label>
+        <label>Specific approver email (optional)<input type="email" name="email">
+        </label>
+        <label>Minimum estimated cost (travel)<input type="number" min="0" step=".01" value="0" name="minimum_cost">
+        </label>
+        <button class="btn btn-primary">Add stage</button>
+    </form>
+</section>
+<section class="panel">
+    <div class="table-scroll">
+        <table>
+            <tr>
+                <th>Type</th>
+                <th>Department</th>
+                <th>Stage</th>
+                <th>Approver</th>
+                <th>Minimum cost</th>
+                <th>Status</th>
+            </tr>
+            {% for r in rules %}
+            <tr>
+                <td>{{ r.request_type }}</td>
+                <td>{{ r.department.name if r.department else 'General' }}</td>
+                <td>{{ r.stage }}</td>
+                <td>{{ r.approver_email or r.approver_role }}</td>
+                <td>{{ r.minimum_cost }}</td>
+                <td>
+                    <form method="post">{{ ui.csrf() }}<input type="hidden" name="rule_id" value="{{ r.id }}">
+                        <input type="hidden" name="active" value="{{ 0 if r.is_active else 1 }}">
+                        <button class="btn btn-secondary">{{ 'Disable' if r.is_active else 'Enable' }}</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6">Using the default administrator approval.</td>
+            </tr>
+            {% endfor %}</table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "catalog_controls.html" import availability_button with context %}
+{% block title %}Manage Vehicles | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Manage Vehicles</h1></div>
+<section class="panel form-panel"><h2>Add vehicle</h2>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Vehicle name<input name="vehicle_name" required maxlength="120"></label>
+        <label>Plate number<input name="plate_number" required maxlength="30"></label>
+        <label>Vehicle type<input name="vehicle_type" required maxlength="80" placeholder="e.g. Van"></label>
+        <label>Passenger seats (excluding driver)<input type="number" name="capacity" min="1" required></label>
+        <div class="form-actions"><button class="btn btn-primary">Add vehicle</button></div>
+    </form>
+</section>
+<section class="panel"><h2>Fleet</h2><div class="table-scroll"><table>
+    <thead><tr><th>Vehicle</th><th>Plate</th><th>Type</th><th>Passenger seats</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>{% for v in vehicles %}
+    <tr><td>{{ v.vehicle_name }}</td><td>{{ v.plate_number }}</td><td>{{ v.vehicle_type }}</td><td>{{ v.capacity }}</td>
+        <td>{{ 'In service' if v.is_active else 'Out of service' }}</td><td>{{ availability_button('vehicles', v) }}</td></tr>
+    {% else %}<tr><td colspan="6">No vehicles added yet.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

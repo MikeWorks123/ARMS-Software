@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Fleet dispatch | RequestHub{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <h1>Fleet dispatch</h1>
+    <div class="form-actions">
+        <a class="btn btn-primary" href="{{ url_for('admin_analytics.dashboard', section='fleet') }}">Fleet Analytics</a>
+        <a class="btn btn-secondary" href="{{ url_for('admin.vehicles') }}">Vehicle catalog and booking blocks</a>
+    </div>
+</header>
+<section class="panel" aria-labelledby="dispatch-queue">
+    <h2 id="dispatch-queue">Current and upcoming trips</h2>
+    <form class="filters" method="get">
+        {{ ui.choices('dispatch', 'Driver assignment', [('unassigned', 'Driver requested, unassigned')]) }}
+        {{ ui.filters_end() }}
+    </form>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Upcoming fleet trips">
+        <table>
+            <thead><tr><th scope="col">Request</th><th scope="col">Vehicle</th><th scope="col">Departure</th><th scope="col">Return</th><th scope="col">Driver</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+            {% for item in trips.items %}
+            {% set trip = item.vehicle_details %}
+            <tr>
+                <td><a href="{{ url_for('requests_bp.track_request', request_id=item.id) }}">{{ item.reference_no }}</a></td>
+                <td>{{ trip.vehicle.plate_number if trip.vehicle else 'Unassigned' }}</td>
+                <td>{{ trip.departure_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td>{{ trip.return_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td>
+                    {% if item.driver_dispatch %}
+                    <a href="{{ url_for('fleet.driver_schedule', key=item.driver_dispatch.driver_id) }}">{{ item.driver_dispatch.driver.name }}</a>
+                    {% if not item.driver_dispatch.driver.is_active %}<strong>· Inactive</strong>{% endif %}
+                    {% else %}Unassigned{% endif %}
+                </td>
+                <td>{{ item.status }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">No matching trips.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ ui.paging(trips) }}
+</section>
+<section class="panel" id="drivers" aria-labelledby="driver-roster">
+    <h2 id="driver-roster">Driver roster</h2>
+    <details class="record">
+        <summary>Add driver</summary>
+        <form method="post" action="{{ url_for('fleet.add_driver') }}" class="form-panel">
+            {{ ui.csrf() }}
+            <label>Driver name<input name="name" maxlength="150" required></label>
+            <label>Employee number<input name="employee_no" maxlength="50" required></label>
+            <button class="btn btn-primary" type="submit">Add driver</button>
+        </form>
+    </details>
+    <ul>
+    {% for driver in drivers %}
+        <li>
+            <details class="record">
+                <summary>{{ driver.name }} · {{ driver.employee_no }} · {{ 'Active' if driver.is_active else 'Inactive' }}</summary>
+                <p><a href="{{ url_for('fleet.driver_schedule', key=driver.id) }}">Trip schedule and history</a></p>
+                <form method="post" action="{{ url_for('fleet.driver_availability', key=driver.id) }}" class="form-panel">
+                    {{ ui.csrf() }}
+                    <input type="hidden" name="active" value="{{ '0' if driver.is_active else '1' }}">
+                    <label>Reason<input name="reason" maxlength="300" required></label>
+                    <button class="btn btn-secondary" type="submit">{{ 'Deactivate' if driver.is_active else 'Activate' }} driver</button>
+                </form>
+            </details>
+        </li>
+    {% else %}<li>No drivers in the roster.</li>{% endfor %}
+    </ul>
+</section>
+<section class="panel" aria-labelledby="fleet-maintenance">
+    <h2 id="fleet-maintenance">Maintenance due</h2>
+    <ul>
+        {% for vehicle, service in due %}
+        <li>
+            <a href="{{ url_for('fleet.vehicle_history', key=vehicle.id) }}">{{ vehicle.plate_number }}</a> · {{ service.category }}
+            {% if service.next_date %} · Due {{ service.next_date.strftime('%d %b %Y') }}{% endif %}
+            {% if service.next_odometer is not none %} · Due at {{ '{:,}'.format(service.next_odometer) }} km{% endif %}
+        </li>
+        {% else %}<li>No recorded service thresholds have been reached.</li>{% endfor %}
+    </ul>
+    <h3>Vehicle service and incidents</h3>
+    <ul>
+        {% for vehicle in vehicles %}
+        <li><a href="{{ url_for('fleet.vehicle_history', key=vehicle.id) }}">{{ vehicle.plate_number }}{% if vehicle.vehicle_name %} · {{ vehicle.vehicle_name }}{% endif %}</a></li>
+        {% else %}<li>No vehicles in the catalog.</li>{% endfor %}
+    </ul>
+</section>
+{% endblock %}

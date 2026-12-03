@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}All Requests | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>All Requests</h1></div>
+<section class="panel">
+    <form class="filters" method="get">
+        <label>Reference or title<input type="search" name="search" value="{{ search }}"></label>
+        <label>Type<select name="type"><option value="">All types</option>
+            {% for value in ('vehicle', 'travel', 'supplies') %}
+            <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ value|title }}</option>
+            {% endfor %}
+        </select></label>
+        <label>Status<select name="status"><option value="">All statuses</option>
+            {% for value in ('Draft', 'Submitted', 'Pending Approval', 'Approved', 'Rejected', 'In Progress', 'Completed') %}
+            <option {% if status == value %}selected{% endif %}>{{ value }}</option>
+            {% endfor %}
+        </select></label>
+        <button class="btn btn-primary">Filter</button>
+    </form>
+    <div class="table-scroll"><table>
+        <thead><tr><th>Reference</th><th>Title</th><th>Type</th><th>Status</th><th>Submitted</th></tr></thead>
+        <tbody>{% for item in page.items %}
+            <tr><td><a href="{{ url_for('requests_bp.track_request', request_id=item.id) }}">{{ item.reference_no }}</a></td>
+                <td>{{ item.title }}</td><td>{{ item.request_type|title }}</td><td>{{ item.status }}</td>
+                <td>{{ item.created_at.strftime('%d %b %Y') }}</td></tr>
+        {% else %}<tr><td colspan="5">No matching requests.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if page.has_prev or page.has_next %}
+    <nav class="form-actions" aria-label="Request list pages">
+        {% if page.has_prev %}<a href="{{ url_for('requests_bp.list_requests', page=page.prev_num, search=search, type=kind, status=status) }}">Previous</a>{% endif %}
+        <span>Page {{ page.page }} of {{ page.pages }}</span>
+        {% if page.has_next %}<a href="{{ url_for('requests_bp.list_requests', page=page.next_num, search=search, type=kind, status=status) }}">Next</a>{% endif %}
+    </nav>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% import "list_controls.html" as ui with context %}
+<section class="panel">
+    <h2>Service ownership</h2>
+    <dl class="ownership-list">
+        <div><dt>Priority</dt><dd>{{ item.priority }}</dd></div>
+        <div><dt>Owner</dt><dd>{{ item.assignee.name if item.assignee and item.assignee.is_active else 'Unassigned' }}</dd></div>
+        {% if item.due_at %}<div><dt>Due (UTC)</dt><dd>{{ item.due_at|utcstamp }}{% if item.status in desk_states and item.due_at|is_past %} · <strong class="overdue">Overdue</strong>{% endif %}</dd></div>{% endif %}
+    </dl>
+    {% if item.status in desk_states and desk_staff is not none %}
+    <details><summary>Change owner or priority</summary>
+        <form class="form-panel" method="post" action="{{ url_for('desk.assign',key=item.id) }}">{{ ui.csrf() }}
+            <label>Owner<select name="assignee_id"><option value="">Unassigned</option>
+                {% for u in desk_staff %}<option value="{{ u.id }}" {% if item.assignee_id==u.id %}selected{% endif %}>{{ u.name }}</option>{% endfor %}
+            </select></label>
+            <label>Priority<select name="priority">{% for p in desk_priorities %}<option {% if p==item.priority %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+            <label>Reason<input name="reason" maxlength="250" required></label>
+            <button class="btn btn-primary">Save ownership</button>
+        </form>
+    </details>
+    {% endif %}
+</section>

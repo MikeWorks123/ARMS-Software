@@ -1,0 +1,127 @@
+
+{% extends "base.html" %}
+
+{% block title %}New {{ request_type|title }} Request{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>New {{ request_type|title }} Request</h1>
+        <p>Complete the information below to submit your request.</p>
+    </div>
+</div>
+
+<div class="panel form-panel">
+<form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label>Request Title</label>
+    <input name="title" value="{{ request.form.get('title', '') }}" required maxlength="200"
+           placeholder="Enter request title">
+
+    <label>Description</label>
+    <textarea name="description" rows="3"
+              placeholder="Additional details">{{ request.form.get('description', '') }}</textarea>
+
+    {% if request_type == 'vehicle' %}
+        <h3>Vehicle Information</h3>
+        <label>Destination</label>
+        <input name="destination" value="{{ request.form.get('destination', '') }}" required>
+
+        <label>Purpose</label>
+        <textarea name="purpose" required>{{ request.form.get('purpose', '') }}</textarea>
+
+        <label>Departure</label>
+        <input type="datetime-local" name="departure_at" value="{{ request.form.get('departure_at', '') }}" required>
+
+        <label>Return</label>
+        <input type="datetime-local" name="return_at" value="{{ request.form.get('return_at', '') }}" required>
+
+        <label>Passengers</label>
+        <input type="number" name="passengers" value="{{ request.form.get('passengers', '') }}" min="1" required>
+
+        <label>Vehicle Type</label>
+        <select name="vehicle_type">
+            <option {% if request.form.get('vehicle_type') == 'Sedan' %}selected{% endif %}>Sedan</option>
+            <option {% if request.form.get('vehicle_type') == 'SUV' %}selected{% endif %}>SUV</option>
+            <option {% if request.form.get('vehicle_type') == 'Van' %}selected{% endif %}>Van</option>
+            <option {% if request.form.get('vehicle_type') == 'Pickup' %}selected{% endif %}>Pickup</option>
+        </select>
+
+        <label class="check-label">
+            <input type="checkbox" name="driver_required" {% if request.method == "GET" or "driver_required" in request.form %}checked{% endif %}>
+            Driver required
+        </label>
+
+    {% elif request_type == 'travel' %}
+        <h3>Travel Information</h3>
+        <label>Destination</label>
+        <input name="destination" value="{{ request.form.get('destination', '') }}" required>
+
+        <label>Business Purpose</label>
+        <textarea name="purpose" required>{{ request.form.get('purpose', '') }}</textarea>
+
+        <label>Departure Date</label>
+        <input type="date" name="departure_date" value="{{ request.form.get('departure_date', '') }}" required>
+
+        <label>Return Date</label>
+        <input type="date" name="return_date" value="{{ request.form.get('return_date', '') }}" required>
+
+        <label>Transportation</label>
+        <select name="transportation">
+            <option {% if request.form.get('transportation') == 'Airplane' %}selected{% endif %}>Airplane</option>
+            <option {% if request.form.get('transportation') == 'Company Vehicle' %}selected{% endif %}>Company Vehicle</option>
+            <option {% if request.form.get('transportation') == 'Public Transportation' %}selected{% endif %}>Public Transportation</option>
+            <option {% if request.form.get('transportation') == 'Other' %}selected{% endif %}>Other</option>
+        </select>
+
+        <label>Estimated Cost</label>
+        <input type="number" name="estimated_cost" value="{{ request.form.get('estimated_cost', '') }}"
+               min="0" step="0.01">
+
+        <label class="check-label">
+            <input type="checkbox" name="accommodation" {% if "accommodation" in request.form %}checked{% endif %}>
+            Accommodation required
+        </label>
+
+    {% elif request_type == 'supplies' %}
+        <h3>Office Supplies</h3>
+        <label>Required Date</label>
+        <input type="date" name="required_date" value="{{ request.form.get('required_date', '') }}" required>
+
+        <label>Justification</label>
+        <textarea name="justification" required>{{ request.form.get('justification', '') }}</textarea>
+
+        {% macro item_row(name='', quantity='1', unit='pcs', removable=false) %}
+        <div class="item-row">
+            <label>Item name<input name="item_name" maxlength="180" value="{{ name }}" required></label>
+            <label>Quantity<input type="number" name="quantity" min="1" value="{{ quantity }}" required></label>
+            <label>Unit<input name="unit" maxlength="30" value="{{ unit }}" required></label>
+            {% if removable %}<button type="button" class="remove-item btn btn-secondary" aria-label="Remove item">Remove</button>{% endif %}
+        </div>
+        {% endmacro %}
+        <div id="items-container">
+            {% for name in request.form.getlist('item_name') %}
+                {{ item_row(name, request.form.getlist('quantity')[loop.index0], request.form.getlist('unit')[loop.index0], not loop.first) }}
+            {% else %}{{ item_row() }}{% endfor %}
+        </div>
+        <template id="item-template">{{ item_row(removable=true) }}</template>
+
+        <button type="button" class="btn btn-secondary"
+                id="add-item">+ Add Item</button>
+    {% endif %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">
+            Submit Request
+        </button>
+        <a href="{{ url_for('requests_bp.dashboard') }}"
+           class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+</div>
+
+{% if request_type == 'supplies' %}
+<script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endif %}
+{% endblock %}

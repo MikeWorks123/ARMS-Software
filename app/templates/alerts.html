@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block content %}
+<h1>Alerts</h1>
+<section class="panel">
+    <h2>Needs attention</h2>
+    {% for s in overdue %}
+    <p><a href="{{ url_for('requests_bp.track_request',request_id=s.request_id) }}">{{ s.item.reference_no }}</a> · Approval waiting over 48 hours</p>
+    {% endfor %}
+    {% for r in late %}
+    <p><a href="{{ url_for('requests_bp.track_request',request_id=r.id) }}">{{ r.reference_no }}</a> · Vehicle return overdue</p>
+    {% endfor %}
+    {% for i in stock %}
+    <p><a href="{{ url_for('portal.edit_entry',catalog='inventory',entry_id=i.id) }}">{{ i.name }}</a> · {{ i.available_quantity }} {{ i.unit }} {{ 'available' }} (reorder at {{ i.reorder_level }})</p>
+    {% endfor %}
+    {% for r in failed %}
+    <p><a href="{{ url_for('requests_bp.track_request',request_id=r.id) }}">{{ r.reference_no }}</a> · Approval delivery needs review</p>
+    {% endfor %}
+    {% if not(overdue or late or stock or failed) %}
+    <p>No reminders due.</p>
+    {% endif %}</section>
+<section class="panel">
+    <h2>Notifications</h2>
+    {% if unread_alerts %}
+    <form method="post">{{ ui.csrf() }}<button class="btn btn-secondary">Mark all read</button>
+    </form>
+    {% endif %}
+    {% for n in page.items %}
+    <p>
+        {% if not n.is_read %}<strong>New · </strong>
+        {% endif %}{{ n.message }} {% if n.request_id %}<a href="{{ url_for('requests_bp.track_request',request_id=n.request_id) }}">Open request</a>
+        {% endif %}</p>
+    {% else %}
+    <p>No notifications yet.</p>
+    {% endfor %}{{ ui.paging(page) }}</section>
+{% endblock %}

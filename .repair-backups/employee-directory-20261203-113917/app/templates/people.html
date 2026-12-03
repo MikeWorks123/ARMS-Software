@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% from "data_controls.html" import actions with context %}
+{% block content %}
+<div class="page-heading"><h1>Users &amp; departments</h1>{{ actions('users', true) }}</div>
+{% macro access(u=none) %}
+<label>Access role<select name="role">
+        {% for role in ['requester','staff','admin'] + (['super_admin'] if current_user.role=='super_admin' or (u and u.role=='super_admin') else []) %}
+        <option {% if u and u.role==role %}selected{% endif %}>{{ role }}</option>
+        {% endfor %}</select>
+</label>
+<label>Operational duty<select name="duty">
+        <option value="">None</option>
+        {% for d in duties %}
+        <option {% if u and u.duty==d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}</select>
+</label>
+<label>Department<select name="department_id">
+        <option value="">Unassigned</option>
+        {% for d in departments %}
+        <option value="{{ d.id }}" {% if u and u.department_id==d.id %}selected{% endif %}>{{ d.name }}</option>
+        {% endfor %}</select>
+</label>
+{% endmacro %}
+<section class="panel form-panel">
+    <details>
+        <summary>Add department</summary>
+        <form method="post">{{ ui.csrf() }}<input type="hidden" name="action" value="department">
+            <label>Department name<input name="name" required>
+            </label>
+            <button class="btn btn-primary">Add department</button>
+        </form>
+    </details>
+</section>
+<section class="panel form-panel">
+    <details>
+        <summary>Create local user</summary>
+        <form method="post">{{ ui.csrf() }}<input type="hidden" name="action" value="create">
+            <label>Name<input name="name" required>
+            </label>
+            <label>Company email<input type="email" name="email" required>
+            </label>
+            <label>Initial password<input type="password" name="password" minlength="12" autocomplete="new-password" required>
+            </label>{{ access() }}<p>Requester limits access to personal requests plus the selected duty. Staff can read all requests.</p>
+            <button class="btn btn-primary">Create user</button>
+        </form>
+    </details>
+</section>
+<section class="panel">
+    <form class="filters">{{ ui.field('search','Name or email') }}{{ ui.choices('department','Department',departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}{{ ui.choices('active','Status',[('1','Active'),('0','Inactive')]) }}{{ ui.filters_end() }}</form>
+    {% for u in page.items %}
+    <details class="record">
+        <summary>{{ u.name }} · {{ u.email }} · {{ u.department.name if u.department else 'No department' }} · {{ u.role }}{% if u.duty %} / {{ u.duty }}{% endif %} · {{ 'Active' if u.is_active else 'Inactive' }}</summary>
+        <form class="form-panel" method="post">{{ ui.csrf() }}<input type="hidden" name="action" value="access">
+            <input type="hidden" name="user_id" value="{{ u.id }}">{{ access(u) }}{% if not u.password_hash and not u.microsoft_oid %}<label>Initial password<input type="password" name="initial_password" minlength="12" autocomplete="new-password"></label>{% endif %}<label>Status<select name="active">
+                    <option value="1">Active</option>
+                    <option value="0" {% if not u.is_active %}selected{% endif %}>Inactive</option>
+                </select>
+            </label>
+            <label>Reason<input name="reason" required>
+            </label>
+            <button class="btn btn-secondary">Save access</button>
+        </form>
+    </details>
+    {% else %}
+    <p>No matching users.</p>
+    {% endfor %}{{ ui.paging(page) }}</section>
+{% endblock %}

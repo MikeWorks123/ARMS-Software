@@ -1,0 +1,154 @@
+
+{% extends "base.html" %}
+
+{% block title %}New {{ request_type|title }} Request{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>New {{ request_type|title }} Request</h1>
+        <p>Complete the information below to submit your request.</p>
+    </div>
+</div>
+
+<div class="panel form-panel">
+<form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label>Request Title</label>
+    <input name="title" required maxlength="200"
+           placeholder="Enter request title">
+
+    <label>Description</label>
+    <textarea name="description" rows="3"
+              placeholder="Additional details"></textarea>
+
+    {% if request_type == 'vehicle' %}
+        <h3>Vehicle Information</h3>
+        <label>Destination</label>
+        <input name="destination" required>
+
+        <label>Purpose</label>
+        <textarea name="purpose" required></textarea>
+
+        <label>Departure</label>
+        <input type="datetime-local" name="departure_at" required>
+
+        <label>Return</label>
+        <input type="datetime-local" name="return_at" required>
+
+        <label>Passengers</label>
+        <input type="number" name="passengers" min="1" required>
+
+        <label>Vehicle Type</label>
+        <select name="vehicle_type">
+            <option>Sedan</option>
+            <option>SUV</option>
+            <option>Van</option>
+            <option>Pickup</option>
+        </select>
+
+        <label class="check-label">
+            <input type="checkbox" name="driver_required" checked>
+            Driver required
+        </label>
+
+    {% elif request_type == 'travel' %}
+        <h3>Travel Information</h3>
+        <label>Destination</label>
+        <input name="destination" required>
+
+        <label>Business Purpose</label>
+        <textarea name="purpose" required></textarea>
+
+        <label>Departure Date</label>
+        <input type="date" name="departure_date" required>
+
+        <label>Return Date</label>
+        <input type="date" name="return_date" required>
+
+        <label>Transportation</label>
+        <select name="transportation">
+            <option>Airplane</option>
+            <option>Company Vehicle</option>
+            <option>Public Transportation</option>
+            <option>Other</option>
+        </select>
+
+        <label>Estimated Cost</label>
+        <input type="number" name="estimated_cost"
+               min="0" step="0.01">
+
+        <label class="check-label">
+            <input type="checkbox" name="accommodation">
+            Accommodation required
+        </label>
+
+    {% elif request_type == 'supplies' %}
+        <h3>Office Supplies</h3>
+        <label>Required Date</label>
+        <input type="date" name="required_date" required>
+
+        <label>Justification</label>
+        <textarea name="justification" required></textarea>
+
+        <label>Requested Items</label>
+        <div id="items-container">
+            <div class="item-row">
+                <input placeholder="Item name" class="item-name">
+                <input type="number" min="1" value="1"
+                       placeholder="Quantity" class="item-quantity">
+                <input placeholder="Unit" value="pcs" class="item-unit">
+            </div>
+        </div>
+
+        <input type="hidden" name="items_json" id="items-json">
+
+        <button type="button" class="btn btn-secondary"
+                id="add-item">+ Add Item</button>
+    {% endif %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">
+            Submit Request
+        </button>
+        <a href="{{ url_for('requests_bp.dashboard') }}"
+           class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+</div>
+
+<script>
+document.querySelector("form").addEventListener("submit", function(e) {
+    const container = document.getElementById("items-container");
+    if (!container) return;
+
+    const items = [...container.querySelectorAll(".item-row")].map(row => ({
+        item_name: row.querySelector(".item-name").value.trim(),
+        quantity: row.querySelector(".item-quantity").value,
+        unit: row.querySelector(".item-unit").value.trim()
+    }));
+
+    if (items.some(x => !x.item_name || Number(x.quantity) <= 0)) {
+        e.preventDefault();
+        alert("Please enter a valid item name and quantity.");
+        return;
+    }
+
+    document.getElementById("items-json").value = JSON.stringify(items);
+});
+
+document.getElementById("add-item")?.addEventListener("click", () => {
+    const row = document.createElement("div");
+    row.className = "item-row";
+    row.innerHTML = `
+        <input placeholder="Item name" class="item-name">
+        <input type="number" min="1" value="1" class="item-quantity">
+        <input placeholder="Unit" value="pcs" class="item-unit">
+        <button type="button" class="remove-item">×</button>
+    `;
+    row.querySelector(".remove-item").addEventListener("click", () => row.remove());
+    document.getElementById("items-container").appendChild(row);
+});
+</script>
+{% endblock %}

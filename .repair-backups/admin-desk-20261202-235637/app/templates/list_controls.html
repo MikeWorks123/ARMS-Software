@@ -1,0 +1,31 @@
+{% macro paging(page) %}
+{% if page.pages > 1 or page.page > 1 %}
+<nav class="form-actions" aria-label="Pages">
+    {% set args = request.args.to_dict() %}
+    {% set old = args.pop('page', none) %}
+    {% if page.has_prev %}<a href="{{ url_for(request.endpoint, **dict(args, page=page.prev_num)) }}">Previous</a>
+    {% endif %}
+    <span>Page {{ page.page }} of {{ page.pages or 1 }}</span>
+    {% if page.has_next %}<a href="{{ url_for(request.endpoint, **dict(args, page=page.next_num)) }}">Next</a>
+    {% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+{% macro field(name,label,type='text',value=none) %}
+<label>{{ label }}<input type="{{ type }}" name="{{ name }}" value="{{ request.args.get(name,'') if value is none else value }}">
+</label>
+{% endmacro %}
+{% macro choices(name,label,options) %}
+<label>{{ label }}<select name="{{ name }}">
+        <option value="">All</option>
+        {% for key, title in options %}
+        <option value="{{ key }}" {% if request.args.get(name)==key|string %}selected{% endif %}>{{ title }}</option>
+        {% endfor %}</select>
+</label>
+{% endmacro %}
+{% macro filters_end() %}
+<button class="btn btn-primary">Filter</button><a href="{{ url_for(request.endpoint) }}">Clear</a>
+{% endmacro %}
+{% macro csrf() %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% endmacro %}

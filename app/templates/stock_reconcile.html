@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Physical Count | RequestHub{% endblock %}
+{% block content %}
+<h1>Physical count for {{ item.name }}</h1>
+<section class="panel form-panel">
+    <p>{{ item.quantity_on_hand or 0 }} {{ item.unit }} on hand · {{ item.reserved_quantity }} reserved</p>
+    <form method="post">
+        {{ ui.csrf() }}
+        <input type="hidden" name="on_hand" value="{{ item.quantity_on_hand or 0 }}">
+        <input type="hidden" name="reserved" value="{{ item.reserved_quantity }}">
+        <label>Units counted ({{ item.unit }})<input name="counted" type="number" min="{{ item.reserved_quantity }}" required></label>
+        <label>Reason or count reference<input name="reason" required maxlength="300"></label>
+        <div class="form-actions"><button class="btn btn-primary">Record count</button>
+            <a href="{{ url_for('stock.overview') }}">Cancel</a></div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% import "list_controls.html" as stock_ui with context %}
+{% if item.supplies_details and allowed('supplies') %}
+{% set pickups = item.handovers|selectattr('kind','equalto','Pickup')|list %}
+{% set returns = item.handovers|selectattr('kind','equalto','Supply Return')|list %}
+{% set has_returnable = namespace(value=false) %}
+{% for line in item.supplies_details.items %}
+    {% set collected = pickups|selectattr('line_id','equalto',line.id)|sum(attribute='quantity') %}
+    {% set returned = returns|selectattr('line_id','equalto',line.id)|sum(attribute='quantity') %}
+    {% if line.inventory_item_id and collected > returned %}{% set has_returnable.value = true %}{% endif %}
+{% endfor %}
+{% set can_release = item.supplies_details.holds_stock and item.status in ('Approved','In Progress') %}
+{% if has_returnable.value or can_release %}
+<section class="panel form-panel">
+    <h2>Supply fulfillment</h2>
+    {% if can_release %}
+    <details>
+        <summary>Release uncollected balance</summary>
+        <form method="post" action="{{ url_for('stock.request_action', key=item.id, action='release') }}">
+            {{ stock_ui.csrf() }}<input type="hidden" name="version" value="{{ item.handovers|length }}">
+            <label>Reason<input name="reason" maxlength="300" required></label>
+            <button class="btn btn-secondary">Release all remaining units</button>
+        </form>
+    </details>
+    {% endif %}
+    {% if has_returnable.value %}
+    <details>
+        <summary>Record supply return</summary>
+        <form method="post" action="{{ url_for('stock.request_action', key=item.id, action='return') }}">
+            {{ stock_ui.csrf() }}<input type="hidden" name="version" value="{{ item.handovers|length }}">
+            <label>Supply line<select name="line_id" required>
+                {% for line in item.supplies_details.items %}
+                {% set collected = pickups|selectattr('line_id','equalto',line.id)|sum(attribute='quantity') %}
+                {% set returned = returns|selectattr('line_id','equalto',line.id)|sum(attribute='quantity') %}
+                {% if line.inventory_item_id and collected > returned %}
+                <option value="{{ line.id }}">{{ line.item_name }} · {{ collected-returned }} {{ line.unit }} returnable</option>
+                {% endif %}
+                {% endfor %}
+            </select></label>
+            <label>Quantity returned<input type="number" name="quantity" min="1" required></label>
+            <label>Returned by<input name="person" maxlength="150" required></label>
+            <label>Reason<input name="reason" maxlength="300" required></label>
+            <button class="btn btn-primary">Record return and restock</button>
+        </form>
+    </details>
+    {% endif %}
+</section>
+{% endif %}
+{% endif %}

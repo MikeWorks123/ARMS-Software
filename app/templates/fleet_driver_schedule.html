@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Driver schedule | RequestHub{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <h1>{{ driver.name }}'s trip schedule</h1>
+    <a class="btn btn-secondary" href="{{ url_for('fleet.overview') }}#drivers">Driver roster</a>
+</header>
+<section class="panel">
+    <p>{{ driver.employee_no }} · {{ 'Active' if driver.is_active else 'Inactive' }}</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Trips assigned to {{ driver.name }}">
+        <table>
+            <thead><tr><th scope="col">Request</th><th scope="col">Vehicle</th><th scope="col">Departure</th><th scope="col">Return</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+            {% for assignment in page.items %}
+            {% set trip = assignment.request.vehicle_details %}
+            <tr>
+                <td><a href="{{ url_for('requests_bp.track_request', request_id=assignment.request_id) }}">{{ assignment.request.reference_no }}</a></td>
+                <td>{{ trip.vehicle.plate_number if trip.vehicle else 'Unassigned' }}</td>
+                <td>{{ trip.departure_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td>{{ trip.return_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td>{{ assignment.request.status }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">No assigned trips.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if page.has_prev or page.has_next %}
+    <nav class="form-actions" aria-label="Schedule pages">
+        {% if page.has_prev %}<a href="{{ url_for('fleet.driver_schedule', key=driver.id, page=page.prev_num) }}">Previous page</a>{% endif %}
+        <span>Page {{ page.page }} of {{ page.pages }}</span>
+        {% if page.has_next %}<a href="{{ url_for('fleet.driver_schedule', key=driver.id, page=page.next_num) }}">Next page</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}

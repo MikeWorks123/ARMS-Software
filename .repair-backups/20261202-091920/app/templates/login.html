@@ -1,0 +1,50 @@
+
+{% extends "base.html" %}
+
+{% block title %}Sign In | RequestHub{% endblock %}
+
+{% block auth_content %}
+<div class="login-layout">
+    <div class="login-brand-panel">
+        <div class="login-brand">RequestHub</div>
+        <div class="login-message">
+            <h1>Everything your workplace needs, in one place.</h1>
+            <p>Submit requests, monitor approvals and manage company resources.</p>
+        </div>
+        <small>INTERNAL COMPANY REQUEST MANAGEMENT</small>
+    </div>
+
+    <div class="login-form-panel">
+        <form class="login-box" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <h2>Welcome back</h2>
+            <p>Sign in to your company portal.</p>
+
+            <label>Company email</label>
+            <input type="email" name="email" required
+                   placeholder="name@company.com">
+
+            <label>Password</label>
+            <input type="password" name="password" required
+                   placeholder="Enter your password">
+
+            <button class="btn btn-primary full-width">
+                Sign In
+            </button>
+
+            <div class="login-divider">OR</div>
+
+            <a class="btn microsoft-btn"
+               href="{{ url_for('auth.microsoft_login') }}">
+                <span>▦</span> Continue with Microsoft 365
+            </a>
+
+            {% for category, message in
+                get_flashed_messages(with_categories=true) %}
+                <div class="alert error">{{ message }}</div>
+            {% endfor %}
+        </form>
+    </div>
+</div>
+{% endblock %}

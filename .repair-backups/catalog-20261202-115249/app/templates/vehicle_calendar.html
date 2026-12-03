@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Vehicle Calendar | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Vehicle Calendar</h1></div>
+<section class="panel">
+    <h2>Vehicle requests</h2>
+    <div class="table-scroll"><table>
+        <thead><tr><th>Departure</th><th>Return</th><th>Destination</th><th>Reference</th><th>Status</th></tr></thead>
+        <tbody>{% for booking in bookings %}
+        <tr><td>{{ booking.vehicle_details.departure_at.strftime('%d %b %Y %H:%M') }}</td>
+            <td>{{ booking.vehicle_details.return_at.strftime('%d %b %Y %H:%M') }}</td>
+            <td>{{ booking.vehicle_details.destination }}</td><td><a href="{{ url_for('requests_bp.track_request', request_id=booking.id) }}">{{ booking.reference_no }}</a></td>
+            <td>{{ booking.status }}</td></tr>
+        {% else %}<tr><td colspan="5">No scheduled vehicle requests to show.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+<section class="panel">
+    <h2>Active fleet</h2>
+    <div class="table-scroll"><table>
+        <thead><tr><th>Vehicle</th><th>Plate</th><th>Type</th><th>Seats</th></tr></thead>
+        <tbody>{% for vehicle in vehicles %}
+        <tr><td>{{ vehicle.vehicle_name or 'â€”' }}</td><td>{{ vehicle.plate_number }}</td>
+            <td>{{ vehicle.vehicle_type or 'â€”' }}</td><td>{{ vehicle.capacity or 'â€”' }}</td></tr>
+        {% else %}<tr><td colspan="4">No active vehicles recorded.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}New Purchase Order | RequestHub{% endblock %}
+{% block content %}
+<h1>New purchase order</h1>
+<section class="panel form-panel">
+    {% if items %}
+    <form method="post">
+        {{ ui.csrf() }}
+        <label>Supplier<input name="supplier" required maxlength="150" value="{{ request.form.get('supplier','') }}"></label>
+        <label>Expected delivery date<input type="date" name="expected" value="{{ request.form.get('expected','') }}"></label>
+        <label>Notes<textarea name="notes" maxlength="500">{{ request.form.get('notes','') }}</textarea></label>
+        <label>First item<select name="inventory_id" required>
+            <option value="">Choose an item</option>
+            {% for item in items %}
+            <option value="{{ item.id }}" {% if request.form.get('inventory_id') == item.id|string %}selected{% endif %}>
+                {{ item.name }}{% if item.sku %} · {{ item.sku }}{% endif %} ({{ item.unit }})
+            </option>
+            {% endfor %}
+        </select></label>
+        <label>Quantity<input type="number" name="quantity" min="1" required value="{{ request.form.get('quantity','') }}"></label>
+        <p>Add more lines before placing the order.</p>
+        <div class="form-actions"><button class="btn btn-primary">Create draft order</button>
+            <a href="{{ url_for('stock.overview') }}">Cancel</a></div>
+    </form>
+    {% else %}
+    <p>Add an active item in <a href="{{ url_for('admin.inventory') }}">Inventory</a> before creating a purchase order.</p>
+    {% endif %}
+</section>
+{% endblock %}

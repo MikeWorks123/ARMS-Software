@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Inventory | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Inventory</h1></div>
+<section class="panel"><h2>Stock levels</h2>
+    <div class="table-scroll"><table>
+        <thead><tr><th>SKU</th><th>Item</th><th>On hand</th><th>Reorder level</th></tr></thead>
+        <tbody>{% for item in items %}
+        <tr><td>{{ item.sku or 'â€”' }}</td><td>{{ item.name }}</td>
+            <td>{{ item.quantity_on_hand }} {{ item.unit }}</td><td>{{ item.reorder_level }}</td></tr>
+        {% else %}<tr><td colspan="4">No active inventory items recorded.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endblock %}

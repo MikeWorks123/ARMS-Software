@@ -1,0 +1,18 @@
+[
+  "README.md",
+  "app\\admin_analytics.py",
+  "app\\__init__.py",
+  "tests\\test_admin_analytics.py",
+  "tests\\test_fleet_dashboard.py",
+  "tests\\test_purchasing_dashboard.py",
+  "app\\services\\fleet_dashboard.py",
+  "app\\services\\purchasing_dashboard.py",
+  "app\\templates\\admin_analytics.html",
+  "app\\templates\\base.html",
+  "app\\templates\\dashboard.html",
+  "app\\templates\\fleet_overview.html",
+  "app\\templates\\nav.html",
+  "app\\templates\\stock_overview.html",
+  "app\\static\\css\\admin_analytics.css",
+  "app\\static\\js\\admin_analytics.js"
+]

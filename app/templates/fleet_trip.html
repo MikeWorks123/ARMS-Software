@@ -1,0 +1,39 @@
+{% if item.vehicle_details %}
+{% set dispatch = item.driver_dispatch %}
+<section class="panel" aria-labelledby="dispatch-title">
+    <h2 id="dispatch-title">Driver assignment</h2>
+    <p>
+        {% if dispatch %}{{ dispatch.driver.name }}{% if allowed('fleet') and not dispatch.driver.is_active %} · Inactive{% endif %}
+        {% elif item.vehicle_details.driver_required %}A roster driver is required before checkout.
+        {% else %}No driver assignment.{% endif %}
+    </p>
+    {% if allowed('fleet') %}
+    {% if item.status in ('Submitted', 'Pending Approval', 'Approved') and item.vehicle_details.vehicle_id %}
+    {% set available = available_fleet_drivers(item) %}
+    {% if available or dispatch %}
+    <form method="post" action="{{ url_for('fleet.assign_driver', key=item.id) }}" class="form-panel">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Driver
+            <select name="driver_id">
+                <option value="">Unassigned</option>
+                {% if dispatch and dispatch.driver not in available %}
+                <option value="{{ dispatch.driver_id }}" selected disabled>{{ dispatch.driver.name }} (unavailable)</option>
+                {% endif %}
+                {% for driver in available %}
+                <option value="{{ driver.id }}"{% if dispatch and driver.id == dispatch.driver_id %} selected{% endif %}>{{ driver.name }} · {{ driver.employee_no }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Assignment reason<input name="reason" maxlength="300" required></label>
+        <button class="btn btn-primary" type="submit">Save driver assignment</button>
+    </form>
+    {% else %}
+    <p>No active drivers are available for this trip. <a href="{{ url_for('fleet.overview') }}#drivers">Driver roster</a></p>
+    {% endif %}
+    {% endif %}
+    {% if item.vehicle_details.vehicle_id %}
+    <p><a href="{{ url_for('fleet.vehicle_history', key=item.vehicle_details.vehicle_id, trip=item.id) }}#incidents">Vehicle history and incident reporting</a></p>
+    {% endif %}
+    {% endif %}
+</section>
+{% endif %}

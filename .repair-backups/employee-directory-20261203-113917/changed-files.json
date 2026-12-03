@@ -1,0 +1,13 @@
+[
+  "README.md",
+  "schema.sql",
+  "app\\employee_models.py",
+  "tests\\test_employee_directory.py",
+  "migrations\\versions\\3e41c8bf7260_employee_directory.py",
+  "app\\admin\\routes.py",
+  "app\\templates\\employees.html",
+  "app\\templates\\nav.html",
+  "app\\templates\\people.html",
+  "app\\static\\css\\employees.css",
+  "app\\static\\css\\people.css"
+]

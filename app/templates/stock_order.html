@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% macro action_url(action) %}{{ url_for('stock.order_action', key=order.id, action=action) }}{% endmacro %}
+{% block title %}{{ order.reference }} | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>{{ order.reference }}</h1><a href="{{ url_for('stock.overview') }}">Stock control</a></div>
+<section class="panel">
+    <h2>{{ order.supplier }}</h2>
+    <p>{{ order.status }}{% if order.expected_on %} · Expected {{ order.expected_on }}{% endif %}</p>
+    {% if order.notes %}<p>{{ order.notes }}</p>{% endif %}
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Item</th><th scope="col">Ordered</th><th scope="col">Received</th><th scope="col">Balance</th>
+            {% if order.status in ('Draft','Ordered','Partially received') %}<th scope="col">Actions</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for line in order.lines %}
+        <tr><th scope="row">{{ line.item.name }}</th><td>{{ line.quantity }} {{ line.unit }}</td>
+            <td>{{ line.received }}</td><td>{{ line.quantity-line.received }}</td>
+            {% if order.status == 'Draft' %}
+            <td>
+                <form method="post" action="{{ action_url('update') }}">
+                    {{ ui.csrf() }}<input name="line_id" type="hidden" value="{{ line.id }}">
+                    <label>New quantity for {{ line.item.name }}<input name="quantity" type="number" min="1" required value="{{ line.quantity }}"></label>
+                    <button class="btn btn-secondary">Update quantity</button>
+                    <button class="btn btn-secondary" type="submit" formaction="{{ action_url('remove') }}" formnovalidate>Remove line</button>
+                </form>
+            </td>
+            {% elif order.status in ('Ordered','Partially received') %}
+            <td>{% if line.received < line.quantity %}
+                <form method="post" action="{{ action_url('receive') }}">
+                    {{ ui.csrf() }}<input name="line_id" type="hidden" value="{{ line.id }}">
+                    <input name="received" type="hidden" value="{{ line.received }}">
+                    <label>Quantity received for {{ line.item.name }}<input type="number" name="quantity" min="1" max="{{ line.quantity-line.received }}" required></label>
+                    <label>Delivery reference<input name="delivery" required maxlength="200"></label>
+                    <button class="btn btn-primary">Record receipt</button>
+                </form>{% endif %}
+            </td>{% endif %}
+        </tr>
+        {% else %}<tr><td colspan="5">Add a line to this order.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% if order.status == 'Draft' %}
+<section class="panel form-panel">
+    <h2>Add another item</h2>
+    {% if items %}
+    <form method="post" action="{{ action_url('add') }}">
+        {{ ui.csrf() }}
+        <label>Item<select name="inventory_id" required>
+            <option value="">Choose an item</option>
+            {% for item in items %}<option value="{{ item.id }}">{{ item.name }}{% if item.sku %} · {{ item.sku }}{% endif %}</option>{% endfor %}
+        </select></label>
+        <label>Quantity<input type="number" min="1" name="quantity" required></label>
+        <button class="btn btn-secondary">Add line</button>
+    </form>{% endif %}
+    {% if order.lines %}
+    <form method="post" action="{{ action_url('place') }}" class="form-actions">
+        {{ ui.csrf() }}<button class="btn btn-primary">Mark as ordered</button>
+    </form>{% endif %}
+</section>
+{% endif %}
+{% if order.status in ('Draft','Ordered','Partially received') %}
+<section class="panel form-panel">
+    <details>
+        <summary>Close outstanding order</summary>
+        <form method="post" action="{{ action_url('close') }}">
+            {{ ui.csrf() }}
+            <label>Reason<input name="reason" maxlength="300" required></label>
+            <button class="btn btn-secondary">Close order</button>
+        </form>
+    </details>
+</section>
+{% endif %}
+<section class="panel">
+    <h2>Receipts</h2>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">When (UTC)</th><th scope="col">Item</th><th scope="col">Quantity</th>
+            <th scope="col">Delivery</th><th scope="col">Recorded by</th></tr></thead>
+        <tbody>
+        {% for movement in receipts %}
+        <tr><td>{{ movement.occurred_at|utcstamp }}</td><th scope="row">{{ movement.item.name }}</th>
+            <td>{{ movement.on_hand_after-movement.on_hand_before }}</td><td>{{ movement.reason }}</td>
+            <td>{{ movement.actor.name if movement.actor else 'System' }}</td></tr>
+        {% else %}<tr><td colspan="5">No receipts recorded.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% endblock %}

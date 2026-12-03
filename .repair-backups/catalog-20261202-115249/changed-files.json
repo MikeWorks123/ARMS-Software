@@ -1,0 +1,22 @@
+[
+  "README.md",
+  "schema.sql",
+  "app\\models.py",
+  "tests\\test_workflows.py",
+  "migrations\\versions\\c531b29a42ef_catalog_reservations.py",
+  "app\\admin\\routes.py",
+  "app\\integrations\\callbacks.py",
+  "app\\requests\\routes.py",
+  "app\\requests\\validation.py",
+  "app\\services\\request_service.py",
+  "app\\services\\stock_service.py",
+  "app\\services\\vehicle_service.py",
+  "app\\templates\\admin_vehicles.html",
+  "app\\templates\\base.html",
+  "app\\templates\\catalog_controls.html",
+  "app\\templates\\inventory.html",
+  "app\\templates\\request_form.html",
+  "app\\templates\\track.html",
+  "app\\templates\\vehicle_calendar.html",
+  "app\\static\\js\\app.js"
+]

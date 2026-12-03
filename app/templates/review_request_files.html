@@ -1,0 +1,42 @@
+{% import "list_controls.html" as ui with context %}
+<section class="panel" id="request-discussion" aria-labelledby="request-discussion-title">
+    <h2 id="request-discussion-title">Attachments and comments</h2>
+    <h3>Attachments</h3>
+    {% if attachments %}
+    <ul>
+        {% for document in attachments %}
+        <li>
+            <a href="{{ url_for('review_support.download_attachment', request_id=item.id, attachment_id=document.id) }}">{{ document.original_filename or "Download attachment" }}</a>
+            {% if document.uploaded_at %}<small>· {{ document.uploaded_at|utcstamp }} UTC</small>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p>No attachments yet.</p>
+    {% endif %}
+    <form class="form-panel" method="post" enctype="multipart/form-data" action="{{ url_for('review_support.upload_attachment', request_id=item.id) }}">
+        {{ ui.csrf() }}
+        <label for="request-document">Supporting file</label>
+        <input id="request-document" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx" aria-describedby="request-document-hint" required>
+        <p id="request-document-hint">PDF, PNG, JPEG, Word, or Excel. Anyone with access to this request can download the file.</p>
+        <button class="btn btn-secondary" type="submit">Upload attachment</button>
+    </form>
+    <h3>Comments</h3>
+    {% for comment in item.comments %}
+    <article class="timeline-entry">
+        <div>
+            <strong>{{ comment.author.name }}</strong>
+            <small>· {{ comment.created_at|utcstamp }} UTC</small>
+            <p class="message-body">{{ comment.body }}</p>
+        </div>
+    </article>
+    {% else %}
+    <p>No comments yet.</p>
+    {% endfor %}
+    <form class="form-panel" method="post" action="{{ url_for('review_support.post_comment', request_id=item.id) }}">
+        {{ ui.csrf() }}
+        <label for="request-comment">Comment</label>
+        <textarea id="request-comment" name="body" rows="3" maxlength="4000" required></textarea>
+        <button class="btn btn-primary" type="submit">Post comment</button>
+    </form>
+</section>

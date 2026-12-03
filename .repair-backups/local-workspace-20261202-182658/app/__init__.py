@@ -1,0 +1,84 @@
+from pathlib import Path
+
+import click
+from authlib.integrations.flask_client import OAuth
+from flask import Flask, redirect, url_for
+from flask_login import current_user
+from sqlalchemy.exc import OperationalError, IntegrityError
+
+from config import Config
+from extensions import csrf, db, login_manager, mail, migrate
+
+
+def create_app(overrides=None):
+    app = Flask(__name__)
+    app.config.from_object(Config)
+    if overrides:
+        app.config.update(overrides)
+    if not app.secret_key or not app.config["SQLALCHEMY_DATABASE_URI"]:
+        raise RuntimeError("Set SECRET_KEY and DATABASE_URL in the project .env file.")
+
+    project = Path(app.root_path).parent
+    folder = project / app.config["UPLOAD_FOLDER"]
+    folder.mkdir(parents=True, exist_ok=True)
+    app.config["UPLOAD_FOLDER"] = str(folder)
+    db.init_app(app)
+    migrate.init_app(app, db, directory=str(project / "migrations"))
+    login_manager.init_app(app)
+    csrf.init_app(app)
+    mail.init_app(app)
+
+    from app.models import User
+    from app.auth.routes import auth
+    from app.requests.routes import requests_bp
+    from app.admin.routes import admin
+    from app.integrations.callbacks import callbacks
+
+    if all(app.config[k] for k in ("MS_TENANT_ID", "MS_CLIENT_ID", "MS_CLIENT_SECRET", "MS_REDIRECT_URI")):
+        tenant = app.config["MS_TENANT_ID"]
+        oauth = OAuth(app)
+        app.extensions["requesthub_microsoft"] = oauth.register(
+            "microsoft",
+            client_id=app.config["MS_CLIENT_ID"],
+            client_secret=app.config["MS_CLIENT_SECRET"],
+            server_metadata_url=f"https://login.microsoftonline.com/{tenant}/v2.0/.well-known/openid-configuration",
+            client_kwargs={"scope": "openid profile email"},
+        )
+
+    app.register_blueprint(auth, url_prefix="/auth")
+    app.register_blueprint(requests_bp, url_prefix="/requests")
+    app.register_blueprint(admin, url_prefix="/admin")
+    app.register_blueprint(callbacks, url_prefix="/integrations")
+
+    @app.get("/")
+    def index():
+        return redirect(url_for("requests_bp.dashboard" if current_user.is_authenticated else "auth.login"))
+
+    @app.errorhandler(OperationalError)
+    def database_unavailable(error):
+        db.session.rollback()
+        app.logger.error("Database operation failed (%s).", type(error.orig).__name__)
+        return "RequestHub could not reach its database. Contact the administrator.", 503
+
+    @app.cli.command("create-admin")
+    @click.option("--name", prompt=True)
+    @click.option("--email", prompt=True)
+    @click.password_option()
+    def create_admin(name, email, password):
+        """Provision a local administrator."""
+        name, email = name.strip(), email.strip().lower()
+        if not name or len(name) > 150 or "@" not in email or len(email) > 180:
+            raise click.ClickException("Enter a name and a valid email address.")
+        if len(password) < 12:
+            raise click.ClickException("Use a password of at least 12 characters.")
+        user = User(name=name, email=email, role="admin")
+        user.set_password(password)
+        db.session.add(user)
+        try:
+            db.session.commit()
+        except IntegrityError as exc:
+            db.session.rollback()
+            raise click.ClickException("This account already exists.") from exc
+        click.echo("Administrator created.")
+
+    return app

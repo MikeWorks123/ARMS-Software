@@ -1,0 +1,77 @@
+
+{% extends "base.html" %}
+
+{% block title %}Track Request | RequestHub{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>{{ item.reference_no }}</h1>
+        <p>{{ item.title }}</p>
+    </div>
+    <span class="status {{ item.status|lower|replace(' ', '-') }}">
+        {{ item.status }}
+    </span>
+</div>
+
+<div class="panel">
+    <h2>Request Information</h2>
+    <div class="detail-grid">
+        <div><small>Request Type</small><strong>{{ item.request_type|title }}</strong></div>
+        <div><small>Requester</small><strong>{{ item.requester.name }}</strong></div>
+        <div><small>Submitted</small><strong>{{ item.created_at.strftime('%d %b %Y') }}</strong></div>
+        <div><small>Workflow</small><strong>{{ item.workflow_status }}</strong></div>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>Request details</h2>
+    {% if item.description %}<p>{{ item.description }}</p>{% endif %}
+    {% if item.vehicle_details %}
+        {% set v = item.vehicle_details %}
+        <p>{{ v.destination }} Â· {{ v.departure_at.strftime('%d %b %Y %H:%M') }} â€“ {{ v.return_at.strftime('%d %b %Y %H:%M') }}</p>
+        <p>{{ v.purpose }}</p><p>{{ v.passengers }} passenger(s) Â· {{ v.vehicle_type or 'Unspecified vehicle' }} Â· {{ 'Driver requested' if v.driver_required else 'No driver requested' }}</p>
+    {% elif item.travel_details %}
+        {% set t = item.travel_details %}
+        <p>{{ t.destination }} Â· {{ t.departure_date }} â€“ {{ t.return_date }}</p><p>{{ t.purpose }}</p>
+        <p>{{ t.transportation or 'Transportation unspecified' }} Â· Estimated cost {{ t.estimated_cost }} Â· {{ 'Accommodation requested' if t.accommodation else 'No accommodation requested' }}</p>
+    {% elif item.supplies_details %}
+        {% set s = item.supplies_details %}
+        <p>Required {{ s.required_date }}</p><p>{{ s.justification or '' }}</p>
+        <ul>{% for line in s.items %}<li>{{ line.item_name }} Â· {{ line.quantity }} {{ line.unit }}</li>{% endfor %}</ul>
+    {% endif %}
+</div>
+
+<div class="panel">
+    <h2>Approval History</h2>
+    {% for approval in approvals %}
+    <div class="timeline-entry">
+        <div class="timeline-dot"></div>
+        <div>
+            <strong>Stage {{ approval.stage }} — {{ approval.decision }}</strong>
+            <p>{{ approval.approver_name or approval.approver_email or 'Approver' }}</p>
+            <p>{{ approval.comments or 'No comments provided.' }}</p>
+            <small>{{ approval.decided_at.strftime('%d %b %Y %H:%M') }}</small>
+        </div>
+    </div>
+    {% else %}
+    <p>Approval information will appear here when the workflow starts.</p>
+    {% endfor %}
+</div>
+
+<div class="panel">
+    <h2>Activity History</h2>
+    {% for event in history %}
+    <div class="timeline-entry">
+        <div class="timeline-dot"></div>
+        <div>
+            <strong>{{ event.action }}</strong>
+            <p>{{ event.details }}</p>
+            <small>{{ event.created_at.strftime('%d %b %Y %H:%M') }}</small>
+        </div>
+    </div>
+    {% else %}
+    <p>No activity recorded.</p>
+    {% endfor %}
+</div>
+{% endblock %}

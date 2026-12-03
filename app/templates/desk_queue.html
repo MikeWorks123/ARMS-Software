@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Admin Work Queue | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Admin Work Queue</h1><a class="btn btn-secondary" href="{{ url_for('operations.inbox') }}">Waiting for my approval</a></div>
+<section class="panel">
+    <form class="filters" aria-label="Filter work">
+        {{ ui.field('search','Reference or title') }}
+        {{ ui.choices('kind','Service', services.keys()|zip_labels(services.values()|map(attribute=0))) }}
+        {{ ui.choices('state','State',[('closed','Closed')], 'Open') }}
+        {{ ui.choices('owner','Owner',[('mine','Assigned to me'),('unassigned','Unassigned')]) }}
+        {{ ui.choices('priority','Priority', priorities|zip_labels(priorities)) }}
+        {{ ui.choices('due','Due',[('overdue','Overdue')]) }}
+        {{ ui.filters_end() }}
+    </form>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Request</th><th scope="col">Service</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Owner</th><th scope="col">Due (UTC)</th></tr></thead>
+        <tbody>{% for item in page.items %}<tr>
+            <th scope="row"><a href="{{ url_for('requests_bp.track_request',request_id=item.id) }}">{{ item.reference_no }}</a><br>{{ item.title }}</th>
+            <td>{{ services[item.request_type][0] }}</td><td>{{ item.status }}</td><td>{{ item.priority }}</td><td>{{ item.assignee.name if item.assignee and item.assignee.is_active else 'Unassigned' }}</td>
+            <td>{% if item.due_at %}{{ item.due_at|utcstamp }}{% if item.status in active_states and item.due_at|is_past %}<br><strong class="overdue">Overdue</strong>{% endif %}{% else %}—{% endif %}</td>
+        </tr>{% else %}<tr><td colspan="6">No requests match these filters.</td></tr>{% endfor %}</tbody>
+    </table></div>{{ ui.paging(page) }}
+</section>
+{% endblock %}

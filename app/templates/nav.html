@@ -1,0 +1,51 @@
+{% macro link(endpoint, name, count=0) %}
+<a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
+    {{ name }}{% if count %}<span class="nav-count">{{ count }}</span>{% endif %}
+</a>
+{% endmacro %}
+{% set endpoint = request.endpoint or '' %}
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<nav class="main-nav" aria-label="Main navigation">
+    <div class="nav-primary">
+        {{ link('requests_bp.dashboard', 'Dashboard') }}
+        {{ link('desk.catalog', 'Service Catalog') }}
+    </div>
+    <div class="nav-groups">
+        <details {% if endpoint in ('requests_bp.list_requests','requests_bp.track_request','requests_bp.new_request','operations.inbox','portal.messages','portal.alerts') %}open{% endif %}>
+            <summary>My work{% if (unread_messages or 0) + (unread_alerts or 0) %}<span class="nav-count">{{ (unread_messages or 0) + (unread_alerts or 0) }}</span>{% endif %}</summary>
+            {{ link('requests_bp.list_requests', 'All Requests') }}
+            {{ link('operations.inbox', 'Approvals') }}
+            {{ link('portal.messages', 'Messages', unread_messages) }}
+            {{ link('portal.alerts', 'Alerts', unread_alerts) }}
+        </details>
+        <details {% if endpoint.startswith(('stock.','fleet.','finance.travel','finance.expenses','admin.inventory','admin.vehicles','requests_bp.vehicle_availability','desk.queue')) %}open{% endif %}>
+            <summary>Operations</summary>
+            {% if desk_enabled() %}{{ link('desk.queue', 'Admin Work Queue') }}{% endif %}
+            {{ link('requests_bp.vehicle_availability', 'Vehicle Calendar') }}
+            {% if allowed('supplies') or current_user.role == 'staff' %}{{ link('admin.inventory', 'Inventory') }}{% endif %}
+            {% if allowed('supplies') %}{{ link('stock.overview', 'Stock and Purchasing') }}{% endif %}
+            {% if allowed('fleet') %}{{ link('admin.vehicles', 'Manage Vehicles') }}{{ link('fleet.overview', 'Fleet Dispatch') }}{% endif %}
+            {% if allowed('finance') %}{{ link('finance.travel_queue', 'Travel Settlements') }}{% endif %}
+        </details>
+        <details {% if endpoint.startswith(('portal.analytics','admin_analytics.','portal.audit','finance.budgets')) %}open{% endif %}>
+            <summary>Reports</summary>
+            {{ link('portal.analytics', 'Analytics') }}
+            {% if allowed('supplies') or allowed('fleet') %}{{ link('admin_analytics.dashboard', 'Admin Analytics') }}{% endif %}
+            {% if allowed('finance') %}{{ link('finance.budgets', 'Cost Centers and Budgets') }}{% endif %}
+            {% if allowed('admin') %}{{ link('portal.audit', 'Audit History') }}{{ link('admin.export_report', 'Company Excel Report') }}{% endif %}
+        </details>
+        {% if allowed('admin') or allowed('supplies') or allowed('fleet') %}
+        <details {% if endpoint.startswith(('operations.people','admin.employees','operations.rules','review_support.','data_tools.','desk.targets')) %}open{% endif %}>
+            <summary>Administration</summary>
+            {% if allowed('admin') %}
+                {{ link('operations.people', 'Users and Departments') }}
+                {{ link('admin.employees', 'Employee Directory') }}
+                {{ link('operations.rules', 'Approval Rules') }}
+                {{ link('review_support.coverage', 'Approval Coverage') }}
+                {{ link('desk.targets', 'Service Targets') }}
+            {% endif %}
+            {{ link('data_tools.imports', 'CSV Import') }}
+        </details>
+        {% endif %}
+    </div>
+</nav>

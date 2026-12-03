@@ -1,0 +1,61 @@
+{% set metrics = [
+    ('approvals', 'Approval turnaround', 'Submission to the final approval or rejection.', ['Status', 'Elapsed time']),
+    ('overdue', 'Overdue approval stages', 'Current stages waiting at least ' ~ approval_target_hours ~ ' hours.', ['Stage', 'Time waiting']),
+    ('pickups', 'Supply pickup delay', 'Final approval to the first recorded pickup.', ['Elapsed time']),
+    ('fleet', 'Fleet usage', 'Actual checkout-to-return time for recorded trips.', ['Vehicle', 'Hours used']),
+    ('travel', 'Travel cost variance', 'Finance-approved actual expenses minus the request estimate.', ['Estimate', 'Actual', 'Difference', 'Payment status']),
+] %}
+<section class="panel" aria-labelledby="operational-metrics">
+    <h2 id="operational-metrics">Operational metrics</h2>
+    <p>Request filters above apply to these metrics. Open a metric to view its requests.</p>
+    {% set filters = request.args.to_dict() %}
+    {% set unused_metric = filters.pop('metric', none) %}
+    {% set unused_page = filters.pop('detail_page', none) %}
+    {% for key, title, description, columns in metrics %}
+    {% set metric = operational[key] %}
+    {% set current = key == selected_metric %}
+    <details class="record" id="metric-{{ key }}"{% if current %} open{% endif %}>
+        <summary>
+            {{ title }}
+            {% if key == 'overdue' %}· {{ metric.count }}
+            {% elif metric.count %}
+                {% if key == 'fleet' %}· {{ '{:,.1f}'.format(metric.total) }} h total
+                {% elif key == 'travel' %}· {{ '{:+,.2f}'.format(metric.total) }} net
+                {% else %}· {{ '{:,.1f}'.format(metric.average) }} h average{% endif %}
+            {% endif %}
+        </summary>
+        <p>{{ description }}</p>
+        {% if metric.rows %}
+        <div class="table-scroll" role="region" aria-label="{{ title }} requests" tabindex="0">
+            <table>
+                <thead>
+                    <tr><th scope="col">Request</th>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+                </thead>
+                <tbody>
+                {% for request_id, reference, values in metric.rows %}
+                    <tr>
+                        <td><a href="{{ url_for('requests_bp.track_request', request_id=request_id) }}">{{ reference }}</a></td>
+                        {% for value in values %}<td>{{ value }}</td>{% endfor %}
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p>{{ 'No more matching requests on this page.' if metric.count else 'No matching data for this metric.' }}</p>
+        {% endif %}
+        {% if metric.has_previous or metric.has_next %}
+        {% set page = detail_page if current else 1 %}
+        <nav class="form-actions" aria-label="{{ title }} pages">
+            {% if metric.has_previous %}
+            <a href="{{ url_for('portal.analytics', _anchor='metric-' ~ key, **dict(filters, metric=key, detail_page=page-1)) }}">Previous</a>
+            {% endif %}
+            <span>Page {{ page }} · {{ metric.count }} records</span>
+            {% if metric.has_next %}
+            <a href="{{ url_for('portal.analytics', _anchor='metric-' ~ key, **dict(filters, metric=key, detail_page=page+1)) }}">Next</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+    </details>
+    {% endfor %}
+</section>

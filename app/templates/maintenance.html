@@ -1,0 +1,24 @@
+<section class="panel form-panel">
+    <h2>Schedule vehicle maintenance</h2>
+    {% for v in vehicles %}
+    <details class="record">
+        <summary>{{ v.vehicle_name }} · {{ v.plate_number }}</summary>
+        <form method="post" action="{{ url_for('operations.maintenance',key=v.id) }}">{{ ui.csrf() }}<label>Start<input type="datetime-local" name="start" required>
+            </label>
+            <label>End<input type="datetime-local" name="end" required>
+            </label>
+            <label>Reason<input name="reason" maxlength="300" required>
+            </label>
+            <button class="btn btn-primary">Block this period</button>
+        </form>
+    </details>
+    {% endfor %}
+    <h3>Upcoming maintenance</h3>
+    {% for w in windows %}
+    <p>{{ w.vehicle.plate_number }} · {{ w.start.strftime('%d %b %Y %H:%M') }} – {{ w.end.strftime('%d %b %Y %H:%M') }} · {{ w.reason }}</p>
+    <form method="post" action="{{ url_for('operations.maintenance',key=w.vehicle_id) }}">{{ ui.csrf() }}<input type="hidden" name="remove" value="{{ w.id }}">
+        <button class="btn btn-secondary">Remove window</button>
+    </form>
+    {% else %}
+    <p>No scheduled maintenance.</p>
+    {% endfor %}</section>

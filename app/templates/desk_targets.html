@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block content %}
+<h1>Service completion targets</h1>
+<section class="panel form-panel"><p>Targets count calendar hours from submission. Each request keeps the target in effect when it was created.</p>
+    {% for kind,(name,description,area,hours) in services.items() %}
+    <form method="post">{{ ui.csrf() }}<input type="hidden" name="kind" value="{{ kind }}">
+        <h2>{{ name }}</h2>
+        <label>Target hours<input name="hours" type="number" min="1" max="8760" value="{{ saved.get(kind,hours) }}" required></label>
+        <label>Reason<input name="reason" maxlength="250" required></label>
+        <div class="form-actions"><button class="btn btn-primary">Save {{ name|lower }} target</button></div>
+    </form>
+    {% endfor %}
+</section>
+{% endblock %}

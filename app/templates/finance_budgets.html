@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Budgets | RequestHub{% endblock %}
+{% block content %}
+<h1>Cost centers and budgets</h1>
+<section class="panel">
+    <form class="filters"><label>Budget year<input name="year" type="number" min="1" max="9999" value="{{ year }}" required></label><button class="btn btn-primary">View budget year</button></form>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Cost center</th><th scope="col">Department</th><th scope="col">Budget</th><th scope="col">Committed</th><th scope="col">Actual</th><th scope="col">Remaining</th></tr></thead>
+        <tbody>{% for center, limit, committed, actual in rows %}<tr>
+            <th scope="row">{{ center.code }} · {{ center.name }}</th><td>{{ center.department.name if center.department else 'All departments' }}</td>
+            <td>{{ '{:,.2f}'.format(limit) if limit is not none else 'Unset' }}</td><td>{{ '{:,.2f}'.format(committed) }}</td><td>{{ '{:,.2f}'.format(actual) }}</td>
+            <td>{{ '{:,.2f}'.format(limit-committed-actual) if limit is not none else '—' }}</td>
+        </tr>{% else %}<tr><td colspan="6">No cost centers yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p>Spend uses the trip departure year or supply due year. Commitments include open requests. Actual costs include collected supplies and finance-approved travel expenses.</p>
+</section>
+<section class="panel form-panel">
+    <h2>Add cost center</h2>
+    <form method="post">{{ ui.csrf() }}<input type="hidden" name="action" value="center">
+        <label>Code<input name="code" maxlength="40" required></label><label>Name<input name="name" maxlength="120" required></label>
+        <label>Department<select name="department"><option value="">All departments</option>{% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></label>
+        <div class="form-actions"><button class="btn btn-primary">Add cost center</button></div>
+    </form>
+</section>
+{% if centers %}<section class="panel form-panel">
+    <h2>Set annual limit</h2>
+    <form method="post">{{ ui.csrf() }}<input type="hidden" name="action" value="limit">
+        <label>Cost center<select name="center_id" required>{% for c in centers %}<option value="{{ c.id }}">{{ c.code }} · {{ c.name }}</option>{% endfor %}</select></label>
+        <label>Year<input name="year" type="number" min="1" max="9999" value="{{ year }}" required></label>
+        <label>Limit<input name="limit" type="number" min="0" step=".01" required></label><label>Reason<input name="reason" maxlength="300" required></label>
+        <div class="form-actions"><button class="btn btn-primary">Save limit</button></div>
+    </form>
+</section>{% endif %}
+{% endblock %}

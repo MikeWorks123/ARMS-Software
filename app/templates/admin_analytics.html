@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Admin Analytics | RequestHub{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_analytics.css') }}">{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <h1>Admin Analytics</h1>
+    {% if section == 'purchasing' %}
+    <a class="btn btn-secondary" href="{{ url_for('stock.overview') }}">Stock and Purchasing</a>
+    {% else %}
+    <a class="btn btn-secondary" href="{{ url_for('fleet.overview') }}">Fleet Dispatch</a>
+    {% endif %}
+</header>
+
+<nav aria-label="Analytics sections" class="analytics-sections">
+    {% for key, label in sections %}
+    <a href="{{ url_for('admin_analytics.dashboard', section=key, year=year) }}"
+       {% if section == key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+</nav>
+
+<section class="panel analytics-filter">
+    <form method="get" class="filters" aria-label="Analytics filters">
+        <input type="hidden" name="section" value="{{ section }}">
+        <label>Reporting year<input type="number" name="year" min="2000" max="9998" required value="{{ year }}"></label>
+        {% if section == 'purchasing' %}
+        <label><span id="inventory-item-filter">Inventory item</span><select name="item" aria-labelledby="inventory-item-filter">
+            <option value="">All items</option>
+            {% for item in choices %}
+            <option value="{{ item.id }}" {% if item.id == record_id %}selected{% endif %}>{{ item.name }}{% if item.sku %} · {{ item.sku }}{% endif %}</option>
+            {% endfor %}
+        </select></label>
+        {% else %}
+        <label><span id="vehicle-filter-label">Vehicle</span><select name="vehicle" aria-labelledby="vehicle-filter-label">
+            <option value="">All vehicles</option>
+            {% for vehicle in choices %}
+            <option value="{{ vehicle.id }}" {% if vehicle.id == record_id %}selected{% endif %}>{{ vehicle.plate_number }}{% if vehicle.vehicle_name %} · {{ vehicle.vehicle_name }}{% endif %}</option>
+            {% endfor %}
+        </select></label>
+        {% endif %}
+        <button class="btn btn-primary">Apply filters</button>
+    </form>
+</section>
+
+{% macro statistic(label, value, detail='') %}
+<div class="analytics-stat">
+    <dt>{{ label }}</dt>
+    <dd>{{ value }}</dd>
+    {% if detail %}<dd class="analytics-stat-detail">{{ detail }}</dd>{% endif %}
+</div>
+{% endmacro %}
+
+{% set kpis = data.kpis %}
+<dl class="analytics-stats" aria-label="{{ year }} and current totals">
+    {% if section == 'purchasing' %}
+    {{ statistic('Orders placed', '{:,}'.format(kpis.orders), ('%s in %s'|format('{:,}'.format(kpis.prior_orders), data.prior_year)) if data.prior_year else '') }}
+    {{ statistic('Purchase receipt entries', '{:,}'.format(kpis.receipts), ('%s in %s'|format('{:,}'.format(kpis.prior_receipts), data.prior_year)) if data.prior_year else '') }}
+    {{ statistic('Open purchase orders', '{:,}'.format(kpis.open_orders), 'Current') }}
+    {{ statistic('Lines awaiting delivery', '{:,}'.format(kpis.outstanding_lines), 'Current') }}
+    {{ statistic('Items at or below reorder level', '{:,}'.format(kpis.low_stock_items), 'Current · active items') }}
+    {% else %}
+    {{ statistic('Active vehicles', '{:,}'.format(kpis.active_vehicles), 'Current') }}
+    {{ statistic('Bookings scheduled', '{:,}'.format(kpis.booked_trips)) }}
+    {{ statistic('Trips returned', '{:,}'.format(kpis.completed_trips)) }}
+    {{ statistic('Vehicle hours', '{:,.1f}'.format(kpis.vehicle_hours)) }}
+    {{ statistic('Recorded distance', '{:,} km'.format(kpis.distance_km) if kpis.trips_with_distance else '—', ('%s trips with mileage'|format(kpis.trips_with_distance)) if kpis.trips_with_distance else 'No matched odometer readings') }}
+    {{ statistic('Maintenance records', '{:,}'.format(kpis.maintenance_records)) }}
+    {{ statistic('Incidents reported', '{:,}'.format(kpis.incidents)) }}
+    {{ statistic('Open incidents', '{:,}'.format(kpis.open_incidents), 'From the selected year') }}
+    {% endif %}
+</dl>
+
+<div class="analytics-charts">
+    {% for chart in charts %}
+    <figure class="panel analytics-chart">
+        <figcaption>
+            <h2 id="chart-title-{{ loop.index }}">{{ chart.title }}</h2>
+            <p>{{ chart.note }}</p>
+        </figcaption>
+        {% if chart.labels %}
+        <ul class="chart-legend" aria-label="Chart series">
+            {% for series in chart.series %}
+            <li><span class="chart-swatch" aria-hidden="true"></span>{{ series.label }}</li>
+            {% endfor %}
+        </ul>
+        <div class="chart-frame" hidden>
+            <canvas aria-hidden="true"></canvas>
+            <div class="chart-tooltip" hidden></div>
+        </div>
+        <script type="application/json" class="chart-data">{{ chart|tojson }}</script>
+        {% endif %}
+        {% if not chart.has_values %}
+        <p{% if not chart.labels %} class="chart-empty"{% endif %}>No recorded activity for this selection.</p>
+        {% endif %}
+        <details class="chart-values">
+            <summary>View data<span class="sr-only"> for {{ chart.title }}</span></summary>
+            <div class="table-scroll" role="region" aria-label="{{ chart.title }} data" tabindex="0">
+                <table>
+                    <thead><tr><th scope="col">{{ chart.category }}</th>
+                        {% for series in chart.series %}<th scope="col">{{ series.label }}</th>{% endfor %}
+                    </tr></thead>
+                    <tbody>
+                    {% for label in chart.labels %}
+                    {% set index = loop.index0 %}
+                    <tr><th scope="row">{{ label }}</th>
+                        {% for series in chart.series %}
+                        <td>{{ '{:,.1f}'.format(series['values'][index]) if chart.digits else '{:,}'.format(series['values'][index]) }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% else %}<tr><td colspan="{{ chart.series|length + 1 }}">No matching records.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </figure>
+    {% endfor %}
+</div>
+
+{% if section == 'purchasing' %}
+<section class="panel" aria-labelledby="yearly-quantities">
+    <h2 id="yearly-quantities">Yearly purchase quantities by item</h2>
+    <p>Quantities are shown in each item’s recorded unit. Receipts can arrive in a later year than the order.</p>
+    {% if data.created_date_fallback %}
+    <p>{{ data.created_date_fallback }} orders use their creation date because no placement date was recorded.</p>
+    {% endif %}
+    {% if data.unmatched_receipts %}
+    <p>{{ data.unmatched_receipts }} receipt entries lack a matching purchase line. Their counts are included, while their quantities are omitted.</p>
+    {% endif %}
+    <div class="table-scroll" role="region" aria-label="Yearly purchase quantities" tabindex="0">
+        <table>
+            <thead><tr><th scope="col">Item</th><th scope="col">Unit</th>
+                <th scope="col">{{ year }} ordered</th><th scope="col">{{ year }} received</th>
+                {% if data.prior_year %}<th scope="col">{{ data.prior_year }} ordered</th><th scope="col">{{ data.prior_year }} received</th>{% endif %}
+                <th scope="col">Still on order</th>
+            </tr></thead>
+            <tbody>
+            {% for row in data["items"] %}
+            <tr>
+                <th scope="row"><a href="{{ url_for('admin_analytics.dashboard', section='purchasing', year=year, item=row.item_id) }}">{{ row.name }}</a>{% if row.sku %}<br><small>{{ row.sku }}</small>{% endif %}</th>
+                <td>{{ row.unit }}</td><td>{{ '{:,}'.format(row.ordered) }}</td><td>{{ '{:,}'.format(row.received) }}</td>
+                {% if data.prior_year %}<td>{{ '{:,}'.format(row.prior_ordered) }}</td><td>{{ '{:,}'.format(row.prior_received) }}</td>{% endif %}
+                <td>{{ '{:,}'.format(row.outstanding) }}</td>
+            </tr>
+            {% else %}<tr><td colspan="{{ 7 if data.prior_year else 5 }}">No matching purchase quantities.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% else %}
+<section class="panel" aria-labelledby="vehicle-breakdown">
+    <h2 id="vehicle-breakdown">Vehicle breakdown · {{ year }}</h2>
+    <p>Distance uses matched checkout and return odometer readings. Missing readings are omitted from distance totals.</p>
+    <div class="table-scroll" role="region" aria-label="Vehicle breakdown" tabindex="0">
+        <table>
+            <thead><tr><th scope="col">Vehicle</th><th scope="col">Bookings</th><th scope="col">Completed</th>
+                <th scope="col">Hours used</th><th scope="col">Distance (km)</th></tr></thead>
+            <tbody>
+            {% for vehicle in data.vehicles %}
+            <tr>
+                <th scope="row"><a href="{{ url_for('admin_analytics.dashboard', section='fleet', year=year, vehicle=vehicle.id) }}">{{ vehicle.plate }}</a>{% if vehicle.name %}<br><small>{{ vehicle.name }}</small>{% endif %}</th>
+                <td>{{ '{:,}'.format(vehicle.booked) }}</td><td>{{ '{:,}'.format(vehicle.completed) }}</td>
+                <td>{{ '{:,.1f}'.format(vehicle.hours) }}</td><td>{{ '{:,}'.format(vehicle.distance_km) }}</td>
+            </tr>
+            {% else %}<tr><td colspan="5">No vehicle records.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+<script defer src="{{ url_for('static', filename='js/admin_analytics.js') }}"></script>
+{% endblock %}

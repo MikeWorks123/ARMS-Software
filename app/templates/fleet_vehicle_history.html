@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}{{ vehicle.plate_number }} history | RequestHub{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <h1>{{ vehicle.plate_number }}{% if vehicle.vehicle_name %} · {{ vehicle.vehicle_name }}{% endif %}</h1>
+    <a class="btn btn-secondary" href="{{ url_for('fleet.overview') }}">Fleet dispatch</a>
+</header>
+<section class="panel" id="service" aria-labelledby="service-title">
+    <h2 id="service-title">Service history</h2>
+    <p>Last recorded odometer: {% if mileage is not none %}{{ '{:,}'.format(mileage) }} km{% else %}No reading yet{% endif %}</p>
+    {% if due %}
+    <h3>Maintenance due</h3>
+    <ul>
+        {% for entry in due %}
+        <li>{{ entry.category }}{% if entry.next_date %} · {{ entry.next_date.strftime('%d %b %Y') }}{% endif %}{% if entry.next_odometer is not none %} · {{ '{:,}'.format(entry.next_odometer) }} km{% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    <details class="record">
+        <summary>Log completed service</summary>
+        <form method="post" class="form-panel">
+            {{ ui.csrf() }}
+            <input type="hidden" name="action" value="service">
+            <label>Service category
+                <select name="category" required>
+                    <option value="">Select category</option>
+                    {% for category in service_categories %}<option>{{ category }}</option>{% endfor %}
+                </select>
+            </label>
+            <label>Service date<input name="service_date" type="date" max="{{ today }}" value="{{ today }}" required></label>
+            <label>Odometer (km)<input name="odometer" type="number" min="0" max="2147483647" step="1" required></label>
+            <label>Service details<textarea name="details" rows="3" maxlength="500" required></textarea></label>
+            <label>Next due date (optional)<input name="next_date" type="date"></label>
+            <label>Next due odometer in km (optional)<input name="next_odometer" type="number" min="1" max="2147483647" step="1"></label>
+            <button class="btn btn-primary" type="submit">Save service record</button>
+        </form>
+    </details>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Vehicle service records">
+        <table>
+            <thead><tr><th scope="col">Serviced</th><th scope="col">Category</th><th scope="col">Odometer</th><th scope="col">Details</th><th scope="col">Next due</th></tr></thead>
+            <tbody>
+            {% for entry in records %}
+            <tr>
+                <td>{{ entry.service_date.strftime('%d %b %Y') }}</td>
+                <td>{{ entry.category }}</td>
+                <td>{{ '{:,}'.format(entry.odometer) }} km</td>
+                <td>{{ entry.details }}</td>
+                <td>
+                    {% if entry.next_date %}{{ entry.next_date.strftime('%d %b %Y') }}{% endif %}
+                    {% if entry.next_date and entry.next_odometer is not none %} or {% endif %}
+                    {% if entry.next_odometer is not none %}{{ '{:,}'.format(entry.next_odometer) }} km{% endif %}
+                    {% if not entry.next_date and entry.next_odometer is none %}—{% endif %}
+                </td>
+            </tr>
+            {% else %}<tr><td colspan="5">No completed services recorded.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+<section class="panel" id="incidents" aria-labelledby="incident-title">
+    <h2 id="incident-title">Incidents and damage</h2>
+    <details class="record"{% if trip %} open{% endif %}>
+        <summary>Log an incident</summary>
+        <form method="post" class="form-panel">
+            {{ ui.csrf() }}
+            <input type="hidden" name="action" value="incident">
+            {% if trip %}
+            <input type="hidden" name="request_id" value="{{ trip.id }}">
+            <p>Trip <a href="{{ url_for('requests_bp.track_request', request_id=trip.id) }}">{{ trip.reference_no }}</a></p>
+            {% endif %}
+            <label>Incident category
+                <select name="category" required>
+                    <option value="">Select category</option>
+                    {% for category in incident_categories %}<option>{{ category }}</option>{% endfor %}
+                </select>
+            </label>
+            <label>Incident date<input name="occurred_on" type="date" max="{{ today }}" value="{{ today }}" required></label>
+            <label>Title<input name="summary" maxlength="160" required></label>
+            <label>What happened<textarea name="details" rows="4" maxlength="1000" required></textarea></label>
+            <button class="btn btn-primary" type="submit">Save incident</button>
+        </form>
+    </details>
+    {% for incident in incidents %}
+    <article class="record">
+        <h3>{{ incident.summary }}</h3>
+        <p>{{ incident.occurred_on.strftime('%d %b %Y') }} · {{ incident.category }} · {{ 'Resolved' if incident.resolved_at else 'Open' }}
+            {% if incident.request %} · <a href="{{ url_for('requests_bp.track_request', request_id=incident.request_id) }}">{{ incident.request.reference_no }}</a>{% endif %}
+        </p>
+        <p>{{ incident.details }}</p>
+        {% if incident.resolved_at %}
+        <p>Resolved {{ incident.resolved_at|utcstamp }} UTC. {{ incident.resolution }}</p>
+        {% else %}
+        <details>
+            <summary>Resolve incident</summary>
+            <form method="post" class="form-panel">
+                {{ ui.csrf() }}
+                <input type="hidden" name="action" value="resolve">
+                <input type="hidden" name="incident_id" value="{{ incident.id }}">
+                <label>Resolution<textarea name="resolution" rows="3" maxlength="500" required></textarea></label>
+                <button class="btn btn-primary" type="submit">Mark resolved</button>
+            </form>
+        </details>
+        {% endif %}
+    </article>
+    {% else %}<p>No incidents recorded.</p>{% endfor %}
+</section>
+{% endblock %}

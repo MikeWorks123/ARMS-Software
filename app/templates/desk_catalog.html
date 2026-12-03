@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Service Catalog | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>Service Catalog</h1><p>Request services from company administration.</p></div></div>
+<div class="catalog-grid">
+    {% for kind,(name,description,area,hours) in services.items() %}
+    <article class="panel catalog-card">
+        <h2>{{ name }}</h2>
+        <p>{{ description }}</p>
+        <p class="catalog-target">Completion target · {{ targets.get(kind,hours) }} calendar hours</p>
+        <a class="btn btn-primary" href="{{ url_for('requests_bp.new_request',request_type=kind) }}">Request {{ name|lower }}</a>
+    </article>
+    {% endfor %}
+</div>
+{% endblock %}

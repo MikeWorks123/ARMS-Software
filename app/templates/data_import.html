@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}CSV Import | RequestHub{% endblock %}
+{% block content %}
+<h1>CSV import</h1>
+<section class="panel form-panel">
+    <p>Import up to 500 new records from a UTF-8 CSV. Download the template for the required columns.</p>
+    {% if 'users' in choices %}<p>Imported accounts start inactive. Set each initial password in Users &amp; departments before activating it.</p>{% endif %}
+    <ul>{% for name in choices %}<li><a href="{{ url_for('data_tools.template',kind=name) }}">{{ name|title }} CSV template</a></li>{% endfor %}</ul>
+    <form method="post" enctype="multipart/form-data">{{ ui.csrf() }}
+        <label>Data type<select name="kind">{% for name in choices %}<option value="{{ name }}" {% if name==kind %}selected{% endif %}>{{ name|title }}</option>{% endfor %}</select></label>
+        <label>CSV file<input type="file" name="file" accept=".csv,text/csv" required></label>
+        <div class="form-actions"><button class="btn btn-primary" name="action" value="preview">Preview rows</button></div>
+    </form>
+</section>
+{% if errors %}<section class="panel" role="alert"><h2>Correct these issues before importing</h2><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></section>{% endif %}
+{% if token and rows and not errors %}<section class="panel">
+    <h2>{{ rows|length }} {{ kind }} records ready</h2>
+    <div class="table-scroll"><table>
+        <thead><tr>{% for key in rows[0] %}<th scope="col">{{ key|replace('_',' ')|title }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row in rows[:25] %}<tr>{% for value in row.values() %}<td>{{ value if value is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+    {% if rows|length>25 %}<p>Showing the first 25 rows.</p>{% endif %}
+    <p>This preview expires after 15 minutes.</p>
+    <form method="post">{{ ui.csrf() }}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="preview_token" value="{{ token }}">
+        <div class="form-actions"><button class="btn btn-primary" name="action" value="commit">Import {{ rows|length }} records</button></div>
+    </form>
+</section>{% endif %}
+{% endblock %}
