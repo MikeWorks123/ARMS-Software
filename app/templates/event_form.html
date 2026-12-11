@@ -1,6 +1,6 @@
 {% extends "event_base.html" %}
 {% import "list_controls.html" as ui with context %}
-{% block title %}{{ 'Edit Event' if event else 'New Event Request' }} | RequestHub{% endblock %}
+{% block title %}{{ 'Edit Event' if event else 'New Event Request' }} | ARMS{% endblock %}
 {% block event_head %}<script src="{{ url_for('static', filename='js/events.js') }}" defer></script>{% endblock %}
 {% macro stock_row(key, row, items) %}
 <fieldset class="event-line" data-row>
@@ -121,7 +121,7 @@
             <h2 id="event-inventory-heading">Admin inventory</h2>
             <button class="btn btn-secondary" type="button" data-add hidden>Add inventory item</button>
         </div>
-        <p>Enter the total event need. When Admin confirms matching venue supplies, RequestHub sends the remaining quantity to Inventory and creates a wishlist request for any shortage.</p>
+        <p>Enter the total event need. When Admin confirms matching venue supplies, ARMS sends the remaining quantity to Inventory and creates a wishlist request for any shortage.</p>
         {% if items %}
         <div data-lines>
             {% for row in stock_rows %}{{ stock_row(row.key, row, items) }}

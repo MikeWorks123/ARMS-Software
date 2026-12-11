@@ -1,5 +1,5 @@
 {% extends "event_base.html" %}
-{% block title %}Event Calendar | RequestHub{% endblock %}
+{% block title %}Event Calendar | ARMS{% endblock %}
 {% macro calendar_event(entry, linkable, readiness, registration_open, has_registration) %}
 {% set event = entry.event %}
 {% set href = url_for('events.detail', event_id=event.id) if linkable else none %}

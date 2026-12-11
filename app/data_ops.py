@@ -113,7 +113,7 @@ def template(kind):
     output = StringIO(newline="")
     csv.writer(output).writerow(fields)
     return send_file(BytesIO(output.getvalue().encode("utf-8-sig")), as_attachment=True,
-                     download_name=f"requesthub-{kind}-template.csv", mimetype="text/csv")
+                     download_name=f"arms-{kind}-template.csv", mimetype="text/csv")
 
 
 def preview_signer():
@@ -224,7 +224,7 @@ def catalog_export(kind):
     columns = visible_columns(kind)
     writer.writerow([safe_csv_cell(value) for value in (*fields, *(column.label for column in columns))])
     writer.writerows(tuple(safe_csv_cell(value) for value in row) for row in export_values(kind, rows, columns))
-    return export_file(BytesIO(output.getvalue().encode("utf-8-sig")), f"requesthub-{kind}.csv", "text/csv")
+    return export_file(BytesIO(output.getvalue().encode("utf-8-sig")), f"arms-{kind}.csv", "text/csv")
 
 
 @data_tools.get("/data/export/requests")
@@ -233,6 +233,6 @@ def filtered_export():
     order = ServiceRequest.created_at.asc() if request.args.get("order") == "oldest" else ServiceRequest.created_at.desc()
     return export_file(
         export_requests(filtered_requests().order_by(order, ServiceRequest.id.desc()), visible_columns('requests')),
-        "requesthub-filtered-requests.xlsx",
+        "arms-filtered-requests.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )

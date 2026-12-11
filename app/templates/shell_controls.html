@@ -20,6 +20,16 @@
 <svg class="rh-icon" aria-hidden="true" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ paths[name] }}"/></svg>
 {%- endmacro %}
 
+{% macro product_brand(show_full_name=false) -%}
+<span class="rh-product-logo">
+    <img src="{{ url_for('static', filename='img/finden-logo.png') }}" width="468" height="132" alt="Finden Technologies Inc.">
+</span>
+<span class="rh-product-copy">
+    <strong class="rh-product-name">ARMS</strong>
+    {% if show_full_name %}<span class="rh-product-full-name">Admin Request Management System</span>{% endif %}
+</span>
+{%- endmacro %}
+
 {% macro theme_control() -%}
 <label class="rh-theme-control">
     {{ icon('appearance', 16) }}

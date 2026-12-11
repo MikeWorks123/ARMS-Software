@@ -112,7 +112,7 @@ def create_app(overrides=None):
     def database_unavailable(error):
         db.session.rollback()
         app.logger.error("Database operation failed (%s).", type(error.orig).__name__)
-        return "RequestHub could not reach its database. Contact the administrator.", 503
+        return "ARMS could not reach its database. Contact the administrator.", 503
 
     @app.cli.command("create-admin")
     @click.option("--name", prompt=True)

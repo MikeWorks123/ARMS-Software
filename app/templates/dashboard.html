@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Admin dashboard' if is_admin else 'Dashboard' }} | RequestHub{% endblock %}
+{% block title %}{{ 'Admin dashboard' if is_admin else 'Dashboard' }} | ARMS{% endblock %}
 {% block page_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">{% endblock %}
 
 {% macro dashboard_icon(name) %}
@@ -19,7 +19,7 @@
         {% endif %}
     </header>
 
-    <div class="dashboard-metrics" aria-label="RequestHub activity">
+    <div class="dashboard-metrics" aria-label="ARMS activity">
         {% for metric in metrics %}
         <a class="dashboard-card" href="{{ metric.url }}">
             {{ dashboard_icon(metric.icon) }}

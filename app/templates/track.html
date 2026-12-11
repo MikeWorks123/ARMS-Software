@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import 'custom_controls.html' as custom with context %}
 
-{% block title %}{{ item.reference_no }} | RequestHub{% endblock %}
+{% block title %}{{ item.reference_no }} | ARMS{% endblock %}
 {% block page_head %}
 {% if item.vehicle_details %}<link rel="stylesheet" href="{{ url_for('static', filename='css/vehicle_closeout.css') }}">{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/request_detail.css') }}">

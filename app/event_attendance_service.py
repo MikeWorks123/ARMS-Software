@@ -235,7 +235,7 @@ def invite_employee(event, registration, actor, form):
     email = text_field(form.get("employee_email"), "the employee's company email", 180).casefold()
     users = User.query.filter(User.is_active.is_(True), func.lower(User.email) == email).limit(2).all()
     if len(users) != 1:
-        raise ValueError("Enter the company email of an active RequestHub user.")
+        raise ValueError("Enter the company email of an active ARMS user.")
     attendee = employee_attendee(event.id, users[0].id)
     if attendee:
         raise ValueError("This employee already has an invitation or RSVP for the event.")

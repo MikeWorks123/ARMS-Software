@@ -1,6 +1,6 @@
 {% extends "event_base.html" %}
 {% import "list_controls.html" as ui with context %}
-{% block title %}{{ 'Edit venue' if venue else 'Register venue' }} | RequestHub{% endblock %}
+{% block title %}{{ 'Edit venue' if venue else 'Register venue' }} | ARMS{% endblock %}
 
 {% macro value(field, default='') -%}
 {%- if submitted is not none -%}

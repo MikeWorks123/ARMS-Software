@@ -1,27 +1,32 @@
 {% extends "base.html" %}
-{% from "shell_controls.html" import theme_control %}
+{% from "shell_controls.html" import product_brand, theme_control %}
 
-{% block title %}Sign In | RequestHub{% endblock %}
+{% block title %}Sign In | ARMS{% endblock %}
+
+{% block page_head %}
+<script src="{{ url_for('static', filename='js/login.js') }}" defer></script>
+{% endblock %}
 
 {% block auth_content %}
 <main class="login-layout rh-login">
     <section class="login-brand-panel rh-login-brand" aria-labelledby="login-product-name">
-        <div class="rh-login-mark"><span class="brand-icon" aria-hidden="true">R</span>RequestHub</div>
+        <div class="rh-login-mark">{{ product_brand() }}</div>
         <div class="login-message">
-            <p class="rh-login-headline" id="login-product-name">Company Request Portal</p>
+            <p class="rh-login-headline" id="login-product-name">Admin Request Management System</p>
             <p>Manage office supplies, vehicle bookings, business travel, and events in one place.</p>
         </div>
     </section>
     <section class="login-form-panel rh-login-form" aria-labelledby="login-form-title">
         <div class="rh-login-tools">
-            <div class="rh-login-mobile-brand"><span class="brand-icon" aria-hidden="true">R</span>RequestHub</div>
+            <div class="rh-login-mobile-brand">{{ product_brand() }}</div>
             {{ theme_control() }}
         </div>
         <form class="login-box" method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            <h1 id="login-form-title">Sign in</h1>
-            <p>Use your company account to access RequestHub.</p>
+            <h1 id="login-form-title">Sign in to ARMS</h1>
+            <p>Use your company account.</p>
+            <p class="rh-login-mobile-subtitle">Admin Request Management System</p>
 
             {% for category, message in get_flashed_messages(with_categories=true) %}
                 <div class="alert {{ category }}" role="{{ 'alert' if category in ('danger', 'error', 'warning') else 'status' }}">{{ message }}</div>
@@ -32,6 +37,10 @@
 
             <label for="password">Password</label>
             <input type="password" id="password" name="password" autocomplete="current-password" required>
+            <label class="login-password-toggle" hidden>
+                <input type="checkbox" id="show-password" aria-controls="password">
+                Show password
+            </label>
 
             <button class="btn btn-primary full-width">Sign In</button>
 

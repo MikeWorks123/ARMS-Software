@@ -161,5 +161,5 @@ def set_availability(catalog, entry_id):
 @login_required
 def export_report():
     require_admin()
-    return send_file(export_requests(), as_attachment=True, download_name="requesthub_report.xlsx",
+    return send_file(export_requests(), as_attachment=True, download_name="arms-report.xlsx",
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

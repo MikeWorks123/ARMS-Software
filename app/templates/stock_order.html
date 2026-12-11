@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "list_controls.html" as ui with context %}
 {% macro action_url(action) %}{{ url_for('stock.order_action', key=order.id, action=action) }}{% endmacro %}
-{% block title %}{{ order.reference }} | RequestHub{% endblock %}
+{% block title %}{{ order.reference }} | ARMS{% endblock %}
 {% block content %}
 <div class="page-heading"><h1>{{ order.reference }}</h1><a href="{{ url_for('stock.overview') }}">Stock control</a></div>
 <section class="panel">

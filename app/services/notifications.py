@@ -31,8 +31,8 @@ Request: {item.title}
 Type: {item.request_type}
 Status: {item.status}
 
-Please log in to RequestHub to view the details.
+Please log in to ARMS to view the details.
 
-RequestHub Administration
+ARMS Administration
 """
     )

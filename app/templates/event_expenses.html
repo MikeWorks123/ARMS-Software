@@ -1,7 +1,7 @@
 {% extends "event_expense_base.html" %}
 {% import "list_controls.html" as ui with context %}
 {% from "event_expense_format.html" import money %}
-{% block title %}Budget &amp; expenses | {{ event.reference_no }} | RequestHub{% endblock %}
+{% block title %}Budget &amp; expenses | {{ event.reference_no }} | ARMS{% endblock %}
 
 {% macro text_value(record, key) %}{{ record|attr(key) if record and record|attr(key) is not none else '' }}{% endmacro %}
 

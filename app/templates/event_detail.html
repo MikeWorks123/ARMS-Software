@@ -1,7 +1,7 @@
 {% extends "event_base.html" %}
 {% import "list_controls.html" as ui with context %}
 {% import "event_status.html" as status %}
-{% block title %}{{ event.reference_no }} | RequestHub{% endblock %}
+{% block title %}{{ event.reference_no }} | ARMS{% endblock %}
 {% macro action_form(action, title, button, required_note=false, cost_field=none) %}
 <form class="event-action-form" method="post" action="{{ url_for('events.action', event_id=event.id, action=action) }}">
     {{ ui.csrf() }}

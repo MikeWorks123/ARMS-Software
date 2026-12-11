@@ -1,10 +1,10 @@
-# RequestHub
+# ARMS
 
-RequestHub handles company vehicle, travel and office supplies requests. Employees can submit and track requests. Staff can review requests, the fleet calendar and stock levels. Administrators can also download the Excel request report.
+ARMS (Admin Request Management System) handles company vehicle, travel and office supplies requests. Employees can submit and track requests. Staff can review requests, the fleet calendar and stock levels. Administrators can also download the Excel request report.
 
 ## Run on Windows
 
-From the RequestHub directory, use the supplied virtual environment or provision one with Python 3.14.
+From the project directory, use the supplied virtual environment or provision one with Python 3.14.
 
 ```powershell
 python -m venv venv
@@ -21,7 +21,7 @@ For a new, empty database, apply the migration and create an administrator. The 
 .\venv\Scripts\python.exe run.py
 ```
 
-Open [RequestHub](http://127.0.0.1:5000/). Set `PORT` to use another port. The development server binds to loopback. For a pre-existing database, back it up and compare its tables, columns, constraints and indexes with the initial migration before adopting the migration history. An already matching schema can be registered with `flask --app run db stamp 3704fe124115`.
+Open [ARMS](http://127.0.0.1:5000/). Set `PORT` to use another port. The development server binds to loopback. For a pre-existing database, back it up and compare its tables, columns, constraints and indexes with the initial migration before adopting the migration history. An already matching schema can be registered with `flask --app run db stamp 3704fe124115`.
 
 ## Office supplies and vehicles
 
@@ -43,7 +43,7 @@ Approved supplies can be collected in several pickups. Pickup deducts stock and 
 
 Open **Administration → Employee Directory** for the read-only employee list. Search by employee ID, name, work email or job title, and filter by department and employment status.
 
-The local `employees` table is separate from RequestHub sign-in accounts and approval roles. It starts empty. Use the central system's stable `employee_id` as the primary key for future one-way sync, preserving leading zeroes. Each row requires `employee_id`, `full_name`, and `employment_status`. Optional fields are `work_email`, `department`, `job_title`, `supervisor_employee_id`, `supervisor_name`, and `source_updated_at` (a timestamp with timezone supplied by the source). The supervisor ID can arrive before the matching employee row. RequestHub resolves the supervisor name when that row is present. Configure and authenticate the data connection when the central source is ready.
+The local `employees` table is separate from ARMS sign-in accounts and approval roles. It starts empty. Use the central system's stable `employee_id` as the primary key for future one-way sync, preserving leading zeroes. Each row requires `employee_id`, `full_name`, and `employment_status`. Optional fields are `work_email`, `department`, `job_title`, `supervisor_employee_id`, `supervisor_name`, and `source_updated_at` (a timestamp with timezone supplied by the source). The supervisor ID can arrive before the matching employee row. ARMS resolves the supervisor name when that row is present. Configure and authenticate the data connection when the central source is ready.
 
 ## Admin Service Catalog and Work Queue
 
@@ -53,7 +53,7 @@ The **Service Catalog** is the entry point for office supplies, company vehicles
 
 **Stock and Purchasing** shows unclaimed supplies, low stock, order lines that are still outstanding, and movement history. Use purchase orders to record partial receipts and physical counts to reconcile stock. **Fleet Dispatch** manages the driver roster and assignments, service records by date or mileage, and incidents. Trips marked as requiring a driver need a roster assignment at checkout.
 
-**Travel Settlements** lets the traveler enter actual expenses after return and attach receipts on the request. Finance reviews the claim and records its payment reference. **Cost Centers and Budgets** shows committed and actual amounts by cost center and department. Once configured, department-eligible cost centers are required for supply and travel requests. Annual budget exceptions add a local finance approval step. Supply spend uses the unit cost captured on submission. Travel actuals use finance-approved expenses. Carry out the transfer or payment outside RequestHub and record the reference in the app.
+**Travel Settlements** lets the traveler enter actual expenses after return and attach receipts on the request. Finance reviews the claim and records its payment reference. **Cost Centers and Budgets** shows committed and actual amounts by cost center and department. Once configured, department-eligible cost centers are required for supply and travel requests. Annual budget exceptions add a local finance approval step. Supply spend uses the unit cost captured on submission. Travel actuals use finance-approved expenses. Carry out the transfer or payment outside ARMS and record the reference in the app.
 
 **CSV Import** previews and validates up to 500 new inventory, vehicle, or user rows. Imported accounts start inactive. Set an initial password from **Users and Departments** before activation. Inventory, vehicle, and user lists export matching CSV rows, and **All Requests** exports the current filters to Excel. **Analytics** adds approval time, overdue stages, pickup delay, actual fleet usage, and travel variance with links to the records.
 
@@ -81,7 +81,7 @@ Apply the included migration with `flask --app run db upgrade` when updating a d
 
 ## Workspace appearance
 
-The **Theme** control is available on the sign-in page and in the signed-in workspace header. **System** follows the device appearance setting. Choose **Light** or **Dark** to override it. RequestHub saves the choice in the current browser. The mobile **Menu** opens the same sidebar links available to your role.
+The **Theme** control is available on the sign-in page and in the signed-in workspace header. **System** follows the device appearance setting. Choose **Light** or **Dark** to override it. ARMS saves the choice in the current browser. The mobile **Menu** opens the same sidebar links available to your role.
 
 ## Event Management
 
@@ -95,7 +95,7 @@ Database revision `89a2cf37f013` provides the Event Management, inventory, wishl
 
 ## Event registration, attendance and expenses
 
-Use **Registration & Attendance** on an event to open registration, set the capacity and deadline, invite guests, track RSVPs, and check attendees in. Employees can register for open company events through the calendar. External guests use a private, event-specific RSVP link with no account. They receive a QR code and a numeric check-in code. Event staff can scan or enter a code, find someone on the roster, and record walk-ins. Capacity and waitlists include employees and external invitees. A guest link requires a RequestHub address the guest can reach. For loopback-only installations, staff can enter their RSVPs on the roster.
+Use **Registration & Attendance** on an event to open registration, set the capacity and deadline, invite guests, track RSVPs, and check attendees in. Employees can register for open company events through the calendar. External guests use a private, event-specific RSVP link with no account. They receive a QR code and a numeric check-in code. Event staff can scan or enter a code, find someone on the roster, and record walk-ins. Capacity and waitlists include employees and external invitees. A guest link requires an ARMS address the guest can reach. For loopback-only installations, staff can enter their RSVPs on the roster.
 
 **Budget & Expenses** records preparation, event-day, and post-event lines. Approved budget versions retain the baseline for variance reporting. Verified invoices and related amounts determine actual cost, while verified check-ins determine cost per attendee. Use **Event Finance** to find financial records awaiting action. The **Closeout report** combines attendance and spending, and it supports a filtered, event-scoped CSV export.
 
@@ -107,7 +107,7 @@ Map a venue-provided item to the matching Admin Inventory item to use quantity o
 
 Payment account names and numbers are optional. They are stored encrypted and revealed only through the authorized payment page. Provide a protected, stable `VENUE_PAYMENT_KEY` for deployments that manage account data separately from the application secret. Keep the associated key with the deployment's private configuration for backups and restores.
 
-The [RequestHub User Manual](docs/RequestHub%20User%20Manual.docx) covers the current app. Signed-in users can download it from **User Manual** beneath **My Profile**.
+The [ARMS User Manual](docs/RequestHub%20User%20Manual.docx) covers the current app. Signed-in users can download it from **User Manual** beneath **My Profile**.
 
 ## Local backup and restore verification
 
@@ -123,9 +123,9 @@ To enable daily backups for the current Windows user, run `.\tools\Enable-DailyB
 
 ## Existing optional integrations
 
-Microsoft sign-in appears when all four `MS_*` settings are present. Register the redirect URI in the tenant and use its tenant ID. A verified tenant identity can sign in to an active, pre-provisioned RequestHub account.
+Microsoft sign-in appears when all four `MS_*` settings are present. Register the redirect URI in the tenant and use its tenant ID. A verified tenant identity can sign in to an active, pre-provisioned ARMS account.
 
-For automatic approvals, configure `POWER_AUTOMATE_URL`, `POWER_AUTOMATE_CALLBACK_SECRET` and active rows in `approval_rules` for each request type. Department-specific rules take precedence over general rules. With no flow URL, submissions go through local review in RequestHub. A dispatch timeout is recorded on the request, which can still receive a late approval from the flow.
+For automatic approvals, configure `POWER_AUTOMATE_URL`, `POWER_AUTOMATE_CALLBACK_SECRET` and active rows in `approval_rules` for each request type. Department-specific rules take precedence over general rules. With no flow URL, submissions go through local review in ARMS. A dispatch timeout is recorded on the request, which can still receive a late approval from the flow.
 
 The flow posts JSON to `/integrations/power-automate/callback` with `request_id`, positive integer `stage`, `decision` (`Approved` or `Rejected`) and optional boolean `final_stage`. Include the hex HMAC-SHA256 of the exact request body in `X-RequestHub-Signature`, using the callback secret. Duplicate decisions are acknowledged once. Set `final_stage` on the last approval.
 

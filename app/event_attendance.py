@@ -53,7 +53,7 @@ def privacy_headers(response):
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if request.endpoint == "event_attendance.guest_rsvp":
         response.headers["Content-Security-Policy"] = (
-            "default-src 'none'; img-src data:; style-src 'self'; script-src 'self'; "
+            "default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
             "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         )
     return response

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "list_controls.html" as ui with context %}
-{% block title %}{{ vehicle.plate_number }} history | RequestHub{% endblock %}
+{% block title %}{{ vehicle.plate_number }} history | ARMS{% endblock %}
 {% block content %}
 <header class="page-heading">
     <h1>{{ vehicle.plate_number }}{% if vehicle.vehicle_name %} · {{ vehicle.vehicle_name }}{% endif %}</h1>

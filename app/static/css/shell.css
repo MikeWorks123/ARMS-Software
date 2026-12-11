@@ -49,23 +49,54 @@
 }
 
 .rh-sidebar .rh-brand {
-    gap: .7rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .55rem;
     padding: .4rem .55rem .65rem;
     color: #f5f8ff;
-    font-size: 1.23rem;
-    font-weight: 750;
-    letter-spacing: -.025em;
 }
 
 .rh-sidebar .rh-brand:hover {
     background: transparent;
 }
 
-.rh-sidebar .brand-icon {
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: .55rem;
-    font-size: .95rem;
+.rh-product-logo {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    inline-size: 9.25rem;
+    max-inline-size: 100%;
+    padding: .36rem .44rem;
+    background: #fff;
+    border: 1px solid #e2e8f2;
+    border-radius: .48rem;
+}
+
+.rh-product-logo img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+}
+
+.rh-product-copy {
+    display: grid;
+    min-inline-size: 0;
+    gap: .12rem;
+}
+
+.rh-product-name {
+    color: inherit;
+    font-size: 1.27rem;
+    font-weight: 750;
+    line-height: 1.18;
+    letter-spacing: -.024em;
+}
+
+.rh-product-full-name {
+    color: #becde8;
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1.32;
 }
 
 .rh-sidebar .main-nav {
@@ -352,13 +383,22 @@
 }
 
 .rh-login-mark,
-.rh-login-mobile-brand {
+.rh-login-mobile-brand,
+.rh-guest-brand {
     display: flex;
     gap: .65rem;
     align-items: center;
-    font-size: 1.28rem;
-    font-weight: 750;
-    letter-spacing: -.025em;
+    min-inline-size: 0;
+}
+
+.rh-login-mobile-brand .rh-product-logo,
+.rh-guest-brand .rh-product-logo {
+    inline-size: 6.25rem;
+    padding: .25rem .33rem;
+}
+
+.rh-login-mobile-subtitle {
+    display: none;
 }
 
 .rh-login .login-message {
@@ -418,6 +458,22 @@
 
 .rh-login .login-box p {
     margin: .35rem 0 1rem;
+}
+
+.rh-login .login-box .login-password-toggle {
+    display: none;
+    margin-block-start: .65rem;
+    cursor: pointer;
+}
+
+.rh-login .login-box .login-password-toggle:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+}
+
+.rh-login .login-password-toggle input {
+    margin: 0;
 }
 
 .rh-login .login-box > button {
@@ -504,7 +560,9 @@
     }
     .rh-login-mobile-brand {
         display: flex;
-        font-size: 1.12rem;
+    }
+    .rh-login .rh-login-mobile-subtitle {
+        display: block;
     }
 }
 

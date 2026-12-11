@@ -78,7 +78,7 @@ def export():
                   event.department.name, event.assignee.name if event.assignee else "", event.status,
                   readiness_label(event), event.budget_estimate, event.budget_approved, event.actual_cost)
         writer.writerow([safe_csv_cell(value) for value in values])
-    return export_file(BytesIO(output.getvalue().encode("utf-8-sig")), "requesthub-events.csv", "text/csv")
+    return export_file(BytesIO(output.getvalue().encode("utf-8-sig")), "arms-events.csv", "text/csv")
 
 
 @events.route("/templates", methods=["GET", "POST"])

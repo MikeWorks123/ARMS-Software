@@ -52,7 +52,9 @@ portal = Blueprint("portal", __name__)
 @login_required
 def user_manual():
     docs = Path(current_app.root_path).parent / "docs"
-    return send_from_directory(docs, "RequestHub User Manual.docx", as_attachment=True)
+    return send_from_directory(
+        docs, "RequestHub User Manual.docx", as_attachment=True, download_name="ARMS User Manual.docx",
+    )
 
 
 def amount(value):

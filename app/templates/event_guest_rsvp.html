@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <title>Guest RSVP | RequestHub</title>
+    <title>Guest RSVP | ARMS</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32.png') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css') }}">
@@ -12,9 +13,9 @@
     <script src="{{ url_for('static', filename='js/event_attendance.js') }}" defer></script>
 </head>
 <body>
-{% from "shell_controls.html" import theme_control %}
+{% from "shell_controls.html" import product_brand, theme_control %}
 <main class="attn-guest">
-    <header><strong>RequestHub</strong>{{ theme_control() }}</header>
+    <header><div class="rh-guest-brand">{{ product_brand() }}</div>{{ theme_control() }}</header>
     {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
     {% if success %}<div class="alert" role="status">{{ success }}</div>{% endif %}
     <section class="panel">
