@@ -4,6 +4,7 @@ import json
 import re
 import tempfile
 import unittest
+from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -12,7 +13,8 @@ from openpyxl import load_workbook
 from requests import Timeout
 
 from app import create_app
-from app.models import ApprovalHistory, ApprovalRule, Department, InventoryItem, ServiceRequest, User, Vehicle
+from app.fleet_ops import manila_input
+from app.models import ApprovalHistory, ApprovalRule, Department, InventoryItem, ServiceRequest, User, Vehicle, utcnow
 from extensions import db
 
 
@@ -383,9 +385,13 @@ class RequestHubTests(unittest.TestCase):
             step=ServiceRequest.query.one().review_steps[0].id
         self.switch("admin@example.test","admin-password")
         self.post_form(act+"decide",step_id=step,decision="Approved")
-        self.assertIn(b"Record return",self.post_form(act+"checkout",person="Driver",condition="Ready",mileage=100,version=0).data)
-        self.assertIn(b"Return mileage",self.post_form(act+"return",person="Driver",condition="Good",mileage=90,version=1).data)
-        self.assertIn(b"Completed",self.post_form(act+"return",person="Driver",condition="Good",mileage=120,version=1).data)
+        self.assertIn(b"Vehicle Return &amp; Closeout",self.post_form(act+"checkout",person="Driver",condition="Ready",mileage=100,version=0).data)
+        with self.app.app_context():
+            db.session.get(ServiceRequest,key).handovers[0].occurred_at=utcnow()-timedelta(minutes=20)
+            db.session.commit()
+        returned_at=manila_input(utcnow()-timedelta(minutes=1))
+        self.assertIn(b"Return mileage",self.post_form(act+"return",condition="Good",mileage=90,version=1,returned_at=returned_at).data)
+        self.assertIn(b"Completed",self.post_form(act+"return",condition="Good",mileage=120,version=1,returned_at=returned_at).data)
 
     def test_offboarding_revokes_session_after_reactivation(self):
         self.sign_in()

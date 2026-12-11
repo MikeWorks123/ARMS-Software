@@ -16,7 +16,10 @@
     {% for r in failed %}
     <p><a href="{{ url_for('requests_bp.track_request',request_id=r.id) }}">{{ r.reference_no }}</a> · Approval delivery needs review</p>
     {% endfor %}
-    {% if not(overdue or late or stock or failed) %}
+    {% for event, flags in event_reminders %}
+    <p><a href="{{ url_for('events.detail',event_id=event.id) }}">{{ event.reference_no }}</a> · {{ flags|join(' · ') }}</p>
+    {% endfor %}
+    {% if not(overdue or late or stock or failed or event_reminders) %}
     <p>No reminders due.</p>
     {% endif %}</section>
 <section class="panel">
@@ -28,7 +31,9 @@
     {% for n in page.items %}
     <p>
         {% if not n.is_read %}<strong>New · </strong>
-        {% endif %}{{ n.message }} {% if n.request_id %}<a href="{{ url_for('requests_bp.track_request',request_id=n.request_id) }}">Open request</a>
+        {% endif %}{{ n.message }}
+        {% if n.request_id %}<a href="{{ url_for('requests_bp.track_request',request_id=n.request_id) }}">Open request</a>
+        {% elif n.event_id %}<a href="{{ url_for('events.detail',event_id=n.event_id) }}">Open event</a>
         {% endif %}</p>
     {% else %}
     <p>No notifications yet.</p>

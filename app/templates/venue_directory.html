@@ -1,0 +1,47 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Venue Directory | RequestHub{% endblock %}
+{% block event_content %}
+<div class="page-heading">
+    <h1>Venue Directory</h1>
+    <div class="form-actions">
+        <a class="btn btn-secondary" href="{{ url_for('venues.suggest') }}">Suggest a venue</a>
+        {% if can_manage %}
+        <a class="btn btn-secondary" href="{{ url_for('venues.suggestions') }}">Venue suggestions</a>
+        <a class="btn btn-primary" href="{{ url_for('venues.create') }}">Register venue</a>
+        {% endif %}
+    </div>
+</div>
+<section class="panel">
+    <form method="get" class="filters event-filters">
+        {{ ui.field('q','Find venue') }}
+        <label>Venue type<select name="kind">
+            <option value="">All</option>
+            {% for kind in kinds %}
+            <option {% if request.args.get('kind') == kind %}selected{% endif %}>{{ kind }}</option>
+            {% endfor %}
+        </select></label>
+        {% if can_manage %}{{ ui.choices('active','Availability',[('1','Active'),('0','Inactive')]) }}{% endif %}
+        {{ ui.filters_end() }}
+    </form>
+    <div class="table-scroll"><table>
+        <thead><tr>
+            <th scope="col">Venue</th><th scope="col">Location</th><th scope="col">Type</th>
+            <th scope="col">Maximum capacity</th>{% if can_manage %}<th scope="col">Status</th><th scope="col">Actions</th>{% endif %}
+        </tr></thead>
+        <tbody>
+        {% for venue in page.items %}
+        <tr>
+            <th scope="row"><a href="{{ url_for('venues.detail',venue_id=venue.id) }}">{{ venue.name }}</a></th>
+            <td>{{ venue.address }}</td><td>{{ venue.kind }}</td><td>{{ venue.capacity }}</td>
+            {% if can_manage %}
+            <td>{{ 'Active' if venue.active else 'Inactive' }}</td>
+            <td><a href="{{ url_for('venues.edit',venue_id=venue.id) }}">Edit venue</a></td>
+            {% endif %}
+        </tr>
+        {% else %}<tr><td colspan="{{ 6 if can_manage else 4 }}">No venues match these filters.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+    {{ ui.paging(page) }}
+</section>
+{% endblock %}

@@ -12,6 +12,7 @@ from app.models import Department, RequestAttachment, ReviewStep
 from app.requests.validation import parse_request, vehicle_window
 from app.services.vehicle_service import BOOKED_STATUSES, available_vehicles
 from app.services.request_service import create_request
+from app.services.custom_fields import filter_records, form_values
 from extensions import db
 
 requests_bp = Blueprint("requests_bp", __name__)
@@ -24,12 +25,8 @@ def visible_requests():
 @requests_bp.get("/")
 @login_required
 def dashboard():
-    query = visible_requests()
-    return render_template(
-        "dashboard.html", requests=query.order_by(ServiceRequest.created_at.desc()).limit(10).all(),
-        total=query.count(), pending=query.filter_by(status="Pending Approval").count(),
-        approved=query.filter_by(status="Approved").count(), rejected=query.filter_by(status="Rejected").count(),
-    )
+    from app.services.dashboard import dashboard_data
+    return render_template("dashboard.html", **dashboard_data(current_user, visible_requests()))
 
 
 @requests_bp.get("/list")
@@ -80,6 +77,7 @@ def new_request(request_type):
     if request.method == "POST":
         try:
             data = parse_request(request_type, request.form)
+            data['custom_values'] = form_values('requests', request.form)
             item = create_request(current_user, data)
         except (ValueError, TypeError) as exc:
             db.session.rollback()
@@ -119,8 +117,11 @@ def track_request(request_id):
 @requests_bp.get("/vehicles/availability")
 @login_required
 def vehicle_availability():
-    vehicles = Vehicle.query.filter_by(is_active=True).order_by(Vehicle.plate_number).all()
-    bookings = visible_requests().join(ServiceRequest.vehicle_details).filter(
+    vehicles = Vehicle.query.filter_by(is_active=True)
+    if allowed('fleet'):
+        vehicles = filter_records('vehicles', vehicles)
+    vehicles = vehicles.order_by(Vehicle.plate_number).all()
+    bookings = filter_records('requests', visible_requests().join(ServiceRequest.vehicle_details)).filter(
         ServiceRequest.status.in_(BOOKED_STATUSES)
     ).order_by(VehicleRequest.departure_at).all()
     return render_template("vehicle_calendar.html", vehicles=vehicles, bookings=bookings)

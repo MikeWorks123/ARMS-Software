@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% import "list_controls.html" as ui with context %}
 {% block title %}Fleet dispatch | RequestHub{% endblock %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
+{% set trip_fields = custom_table('requests',trips.items) %}
+{% set driver_fields = custom_table('fleet_drivers',drivers) %}
 <header class="page-heading">
     <h1>Fleet dispatch</h1>
     <div class="form-actions">
@@ -10,32 +13,36 @@
     </div>
 </header>
 <section class="panel" aria-labelledby="dispatch-queue">
-    <h2 id="dispatch-queue">Current and upcoming trips</h2>
+    <div class="page-heading"><h2 id="dispatch-queue">Current and upcoming trips</h2>{{ custom.link(trip_fields) }}</div>
     <form class="filters" method="get">
         {{ ui.choices('dispatch', 'Driver assignment', [('unassigned', 'Driver requested, unassigned')]) }}
+        {{ custom.filters(trip_fields) }}
         {{ ui.filters_end() }}
     </form>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Upcoming fleet trips">
         <table>
-            <thead><tr><th scope="col">Request</th><th scope="col">Vehicle</th><th scope="col">Departure</th><th scope="col">Return</th><th scope="col">Driver</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Request</th><th scope="col">Vehicle</th><th scope="col">Departure</th><th scope="col">Return</th><th scope="col">Driver</th><th scope="col">Status</th>{{ custom.headers(trip_fields) }}</tr></thead>
             <tbody>
             {% for item in trips.items %}
             {% set trip = item.vehicle_details %}
             <tr>
                 <td><a href="{{ url_for('requests_bp.track_request', request_id=item.id) }}">{{ item.reference_no }}</a></td>
                 <td>{{ trip.vehicle.plate_number if trip.vehicle else 'Unassigned' }}</td>
-                <td>{{ trip.departure_at.strftime('%d %b %Y %H:%M') }}</td>
-                <td>{{ trip.return_at.strftime('%d %b %Y %H:%M') }}</td>
+                <td>{{ fleet_schedule_time(trip.departure_at) }}</td>
+                <td>{{ fleet_schedule_time(trip.return_at) }}</td>
                 <td>
                     {% if item.driver_dispatch %}
                     <a href="{{ url_for('fleet.driver_schedule', key=item.driver_dispatch.driver_id) }}">{{ item.driver_dispatch.driver.name }}</a>
                     {% if not item.driver_dispatch.driver.is_active %}<strong>· Inactive</strong>{% endif %}
                     {% else %}Unassigned{% endif %}
                 </td>
-                <td>{{ item.status }}</td>
+                <td>{{ fleet_trip_status(item) }}
+                    {% if fleet_maintenance_hold(trip.vehicle_id) %}<br><strong>Under Maintenance · booking conflict</strong>{% endif %}
+                </td>
+                {{ custom.cells(trip_fields,item) }}
             </tr>
             {% else %}
-            <tr><td colspan="6">No matching trips.</td></tr>
+            <tr><td colspan="{{ 6 + trip_fields.columns|length }}">No matching trips.</td></tr>
             {% endfor %}
             </tbody>
         </table>
@@ -43,21 +50,26 @@
     {{ ui.paging(trips) }}
 </section>
 <section class="panel" id="drivers" aria-labelledby="driver-roster">
-    <h2 id="driver-roster">Driver roster</h2>
+    <div class="page-heading"><h2 id="driver-roster">Driver roster</h2>{{ custom.link(driver_fields) }}</div>
     <details class="record">
         <summary>Add driver</summary>
         <form method="post" action="{{ url_for('fleet.add_driver') }}" class="form-panel">
             {{ ui.csrf() }}
             <label>Driver name<input name="name" maxlength="150" required></label>
             <label>Employee number<input name="employee_no" maxlength="50" required></label>
+            {{ custom.inputs(driver_fields.all_columns, prefix='new-driver') }}
             <button class="btn btn-primary" type="submit">Add driver</button>
         </form>
     </details>
-    <ul>
-    {% for driver in drivers %}
-        <li>
-            <details class="record">
-                <summary>{{ driver.name }} · {{ driver.employee_no }} · {{ 'Active' if driver.is_active else 'Inactive' }}</summary>
+    {% if driver_fields.all_columns %}<form class="filters" method="get">{{ custom.filters(driver_fields) }}{{ ui.filters_end() }}</form>{% endif %}
+    <div class="table-scroll" role="region" aria-label="Driver roster" tabindex="0"><table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Employee number</th><th scope="col">Status</th>
+        {{ custom.headers(driver_fields) }}<th scope="col">Actions</th></tr></thead>
+    <tbody>{% for driver in drivers %}
+    <tr><th scope="row">{{ driver.name }}</th><td>{{ driver.employee_no }}</td><td>{% set status = fleet_driver_status(driver) %}{{ status }}{% if status == 'In Progress' and not driver.is_active %} · Inactive{% endif %}</td>
+        {{ custom.cells(driver_fields,driver) }}<td>
+        {{ custom.edit_link(driver_fields,driver) }}
+        <details class="record"><summary>Driver actions</summary>
                 <p><a href="{{ url_for('fleet.driver_schedule', key=driver.id) }}">Trip schedule and history</a></p>
                 <form method="post" action="{{ url_for('fleet.driver_availability', key=driver.id) }}" class="form-panel">
                     {{ ui.csrf() }}
@@ -65,10 +77,10 @@
                     <label>Reason<input name="reason" maxlength="300" required></label>
                     <button class="btn btn-secondary" type="submit">{{ 'Deactivate' if driver.is_active else 'Activate' }} driver</button>
                 </form>
-            </details>
-        </li>
-    {% else %}<li>No drivers in the roster.</li>{% endfor %}
-    </ul>
+        </details>
+        </td></tr>
+    {% else %}<tr><td colspan="{{ 4 + driver_fields.columns|length }}">No matching drivers in the roster.</td></tr>{% endfor %}
+    </tbody></table></div>
 </section>
 <section class="panel" aria-labelledby="fleet-maintenance">
     <h2 id="fleet-maintenance">Maintenance due</h2>
@@ -84,7 +96,7 @@
     <h3>Vehicle service and incidents</h3>
     <ul>
         {% for vehicle in vehicles %}
-        <li><a href="{{ url_for('fleet.vehicle_history', key=vehicle.id) }}">{{ vehicle.plate_number }}{% if vehicle.vehicle_name %} · {{ vehicle.vehicle_name }}{% endif %}</a></li>
+        <li><a href="{{ url_for('fleet.vehicle_history', key=vehicle.id) }}">{{ vehicle.plate_number }}{% if vehicle.vehicle_name %} · {{ vehicle.vehicle_name }}{% endif %}</a>{% if fleet_maintenance_hold(vehicle.id) %} · Under Maintenance{% endif %}</li>
         {% else %}<li>No vehicles in the catalog.</li>{% endfor %}
     </ul>
 </section>

@@ -59,7 +59,7 @@
     </script>
     {% endif %}</section>
 {% endif %}
-{% if item.status in ('Approved','In Progress') and ((item.supplies_details and allowed('supplies')) or (item.vehicle_details and allowed('fleet'))) %}
+{% if (item.supplies_details and item.status in ('Approved','In Progress') and allowed('supplies')) or (item.vehicle_details and item.status == 'Approved' and allowed('fleet')) %}
 <section class="panel form-panel">
     <h2>Handover</h2>
     {% if item.supplies_details %}
@@ -79,11 +79,10 @@
         <button class="btn btn-primary">Record pickup</button>
     </form>
     {% else %}
-    {% set action='checkout' if item.status=='Approved' else 'return' %}
-    {% if action=='checkout' and item.vehicle_details.driver_required and not item.driver_dispatch %}
+    {% if item.vehicle_details.driver_required and not item.driver_dispatch %}
     <p>Assign a roster driver before checkout.</p>
     {% else %}
-    <form method="post" action="{{ post(action) }}">{{ ui.csrf() }}<input type="hidden" name="version" value="{{ item.handovers|length }}">
+    <form method="post" action="{{ post('checkout') }}">{{ ui.csrf() }}<input type="hidden" name="version" value="{{ item.handovers|length }}">
         {% if item.driver_dispatch %}
         <p>Assigned driver {{ item.driver_dispatch.driver.name }}</p>
         <input type="hidden" name="person" value="{{ item.driver_dispatch.driver.name }}">
@@ -94,15 +93,21 @@
         </label>
         <label>Vehicle condition<input name="condition" required>
         </label>
-        <button class="btn btn-primary">Record {{ action }}</button>
+        <button class="btn btn-primary">Record checkout</button>
     </form>
     {% endif %}
     {% endif %}</section>
 {% endif %}
+{% if item.vehicle_details and item.status == 'In Progress' and allowed('admin') %}
+{% include "vehicle_closeout_form.html" %}
+{% endif %}
+{% if item.vehicle_details and item.vehicle_closeout %}
+{% include "vehicle_closeout_summary.html" %}
+{% endif %}
 {% if item.handovers %}
 <section class="panel">
     <h2>Handover records</h2>
-    {% for h in item.handovers %}
+    {% for h in item.handovers if h.kind != 'Return' or not item.vehicle_closeout %}
     <p>{{ h.kind }} · {{ h.person }} · {% if h.line %}{{ h.line.item_name }} · {{ h.quantity }} {{ h.line.unit }}{% else %}{{ h.mileage }} km · {{ h.condition }}{% endif %} · {{ h.occurred_at|utcstamp }} UTC · Recorded by {{ h.actor.name }}</p>
     {% endfor %}</section>
 {% endif %}

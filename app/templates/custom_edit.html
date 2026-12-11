@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "custom_controls.html" as custom with context %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Custom Fields | RequestHub{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <div><h1>Edit custom fields</h1><p>{{ config.label }} · {{ record_label }}</p></div>
+    <a class="btn btn-secondary" href="{{ url_for(config.endpoint) }}">Back to {{ config.label }}</a>
+</header>
+<section class="panel form-panel">
+    {% if columns %}
+    <form method="post">
+        {{ ui.csrf() }}
+        {{ custom.inputs(columns, values, use_submitted=true) }}
+        <div class="form-actions"><button class="btn btn-primary">Save custom fields</button></div>
+    </form>
+    {% else %}<p>No custom fields have been added to this list.</p>{% endif %}
+</section>
+{% endblock %}

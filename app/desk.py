@@ -9,6 +9,7 @@ from app.requests.validation import positive_integer, text_field
 from app.services.access import ADMIN, allowed, require, visible_requests
 from app.services.events import notify, record
 from app.services.listing import paginate, search
+from app.services.custom_fields import filter_records
 from extensions import db
 
 desk = Blueprint("desk", __name__)
@@ -71,6 +72,7 @@ def queue():
     query = search(query, ServiceRequest.reference_no, ServiceRequest.title)
     urgency = db.case(*((ServiceRequest.priority == value, index) for index, value in enumerate(PRIORITIES)),
                       else_=len(PRIORITIES))
+    query = filter_records('requests', query)
     page = paginate(query.order_by(urgency, ServiceRequest.due_at.asc().nulls_last(), ServiceRequest.id))
     return render_template("desk_queue.html", page=page, services=SERVICES, priorities=PRIORITIES,
                            active_states=ACTIVE)

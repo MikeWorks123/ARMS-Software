@@ -61,6 +61,54 @@ The **Service Catalog** is the entry point for office supplies, company vehicles
 
 Open **Reports → Admin Analytics** or use the shortcut on the Dashboard. The **Purchasing** view separates placed orders from actual receipt entries, compares yearly quantities by item and recorded unit, and shows outstanding orders. Filter by year or item. The **Fleet** view charts trips, actual vehicle hours, maintenance, and incidents, with a per-vehicle breakdown of distance from matched odometer readings. Filter by year or vehicle. Reports use Manila calendar boundaries. Each chart includes a **View data** table.
 
+## Vehicle return and closeout
+
+A confirmed trip with an assigned vehicle and any required roster driver appears as **Dispatched** on the schedule. The fleet and driver lists show that status during the booked interval. Checkout moves the trip to **In Progress**.
+
+An administrator records the actual return date and time in Asia/Manila, odometer, condition, optional notes, and any number of trip expense lines within the form limit. Expense amounts and estimated repair costs have separate totals. When **Maintenance required** is checked, add the damage or service lines and any available estimates. Saving completes the trip and releases the driver. An open maintenance hold blocks new bookings and checkout until an administrator clears it with a reason. Existing affected reservations remain visible and are flagged for follow-up.
+
+## Inventory units and extra details
+
+Choose a unit from the Inventory dropdown. **Manage units** lets supply staff add, rename, or deactivate choices. The migration seeds 14 units and retains legacy choices, and each purchase and request keeps its recorded unit. **Additional details** is available in the add and edit forms and in inventory exports. Use it for specifications, pack contents, or handling instructions.
+
+## Custom columns
+
+Select **Columns** on a record list to set up shared custom fields. Types include text, number, currency, date, date and time, choice, yes/no, and link. Authorized staff manage definitions and can archive a field while keeping its prior values. **My custom columns** saves each user's visibility and order. Use the **Custom column** and **Custom value** filters to find matching records. Text uses a contains match. Other types use exact values.
+
+Configurable lists include Inventory, Vehicles, User Directory, Employee Directory, Requests, Purchase Orders, Driver Roster, Approval Rules, Travel Settlements, and Cost Centers. Request fields also appear in work queues, approval lists and fleet schedules. Local Employee Directory custom fields are stored separately from the central-source fields. Existing CSV exports for inventory, vehicles, and users and the filtered request Excel export include the viewer's visible custom columns.
+
+Apply the included migration with `flask --app run db upgrade` when updating a database. Revision `2a93ea27ed51` adds the closeout, unit, and custom-column tables.
+
+## Workspace appearance
+
+The **Theme** control is available on the sign-in page and in the signed-in workspace header. **System** follows the device appearance setting. Choose **Light** or **Dark** to override it. RequestHub saves the choice in the current browser. The mobile **Menu** opens the same sidebar links available to your role.
+
+## Event Management
+
+The Event Calendar shows approved upcoming events in month, week, and agenda views. A company event shows its schedule and venue on the company calendar. Private events and event request details follow record permissions. Submission and rescheduling require a start date from tomorrow onward in Manila time. Setup and teardown count toward venue conflict checks.
+
+In **Administration → Users and Departments**, assign an active user in each department the **Manager** duty. Event requesters need a department and another active Manager in that department. The selected Manager or an eligible coverage delegate reviews first. An Admin or Super Admin who did not request or give the first approval reviews second. Event administration includes filters, CSV export, year and department analytics, reusable templates, checklists, and in-app alerts.
+
+Requesters can add stocked items and quantities or enter a separate wishlist for an uncatalogued item. Shortages are linked to the event automatically. After approval, **Allocate available stock** reserves the quantity currently available, using the same stock ledger as office supply requests. Manage open lines from **Event Inventory Wishlist**. An Admin reviews each shortage before Inventory can mark sourcing and link a relevant purchase order. Essential items affect readiness even when the event itself is approved. An exception needs a reason and a contingency plan. Cancelled events release unused reservations. Staff record reusable returns or write-offs before closing a completed event with actual spending.
+
+Database revision `89a2cf37f013` provides the Event Management, inventory, wishlist, checklist, alert, and audit storage.
+
+## Event registration, attendance and expenses
+
+Use **Registration & Attendance** on an event to open registration, set the capacity and deadline, invite guests, track RSVPs, and check attendees in. Employees can register for open company events through the calendar. External guests use a private, event-specific RSVP link with no account. They receive a QR code and a numeric check-in code. Event staff can scan or enter a code, find someone on the roster, and record walk-ins. Capacity and waitlists include employees and external invitees. A guest link requires a RequestHub address the guest can reach. For loopback-only installations, staff can enter their RSVPs on the roster.
+
+**Budget & Expenses** records preparation, event-day, and post-event lines. Approved budget versions retain the baseline for variance reporting. Verified invoices and related amounts determine actual cost, while verified check-ins determine cost per attendee. Use **Event Finance** to find financial records awaiting action. The **Closeout report** combines attendance and spending, and it supports a filtered, event-scoped CSV export.
+
+## Venue Directory
+
+In **Event Management → Venue Directory**, users can browse active venues and suggest a missing location. Admins register, edit and activate venues, and they can register, match or decline a suggestion. Register each venue before accepting event requests for it. Add rooms or halls where applicable, with capacity, layout, opening hours, setup and teardown requirements and blackout periods. Add venue-provided items with quantities, units, applicable room, inclusion or extra fees and confirmation requirements.
+
+Map a venue-provided item to the matching Admin Inventory item to use quantity offsets. The requester enters the total quantity needed. After event approval, Admin records confirmed venue quantities under **Confirm venue and supplies**. Confirmed quantities reduce the Admin Inventory request, and any remaining shortage follows the event wishlist workflow. External venues need confirmation before stock allocation. Previously saved events retain their venue details.
+
+Payment account names and numbers are optional. They are stored encrypted and revealed only through the authorized payment page. Provide a protected, stable `VENUE_PAYMENT_KEY` for deployments that manage account data separately from the application secret. Keep the associated key with the deployment's private configuration for backups and restores.
+
+The [RequestHub User Manual](docs/RequestHub%20User%20Manual.docx) covers the current app. Signed-in users can download it from **User Manual** beneath **My Profile**.
+
 ## Local backup and restore verification
 
 Run a local PostgreSQL and uploads backup from this directory:

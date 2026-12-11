@@ -1,0 +1,59 @@
+{% extends "event_expense_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% from "event_expense_format.html" import money %}
+{% block title %}Closeout | {{ event.reference_no }} | RequestHub{% endblock %}
+{% block finance_heading %}Event closeout{% endblock %}
+{% block finance_content %}
+{% include "event_expense_totals.html" %}
+<div class="event-detail-grid">
+    <section class="panel">
+        <h2>Attendance</h2>
+        {% if attendance.configured %}
+        <p>{{ 'Finalized' if attendance.finalized else 'Provisional' }}</p>
+        <dl class="event-finance-facts">
+            <dt>Registered</dt><dd>{{ attendance.registered }}</dd>
+            <dt>Present</dt><dd>{{ attendance.present }}</dd>
+            <dt>No show</dt><dd>{{ attendance.no_show }}</dd>
+            <dt>Cancelled</dt><dd>{{ attendance.cancelled }}</dd>
+            <dt>Waitlisted</dt><dd>{{ attendance.waitlisted }}</dd>
+            <dt>Actual per attendee</dt><dd>{% if attendance.present %}₱{{ money(finance.totals.actual / attendance.present) }}{% else %}—{% endif %}</dd>
+        </dl>
+        {% else %}
+        <p>Attendance tracking has not been configured for this event.</p>
+        {% endif %}
+    </section>
+    <section class="panel">
+        <h2>Financial reconciliation</h2>
+        <dl class="event-finance-facts">
+            <dt>Committed</dt><dd>₱{{ money(finance.totals.committed) }}</dd>
+            <dt>Verified actual</dt><dd>₱{{ money(finance.totals.actual) }}</dd>
+            <dt>Deposits recorded</dt><dd>₱{{ money(finance.totals.deposits) }}</dd>
+            <dt>Payments recorded</dt><dd>₱{{ money(finance.totals.paid) }}</dd>
+            <dt>Budget remaining</dt><dd>₱{{ money(finance.totals.remaining) }}</dd>
+        </dl>
+        <a href="{{ url_for('event_expense.index', event_id=event.id) }}">Review budget and expenses</a>
+    </section>
+</div>
+<section class="panel event-finance-section">
+    <h2>Close event</h2>
+    {% if event.status == 'Closed' %}
+    <p>Closed with recorded actual spending of ₱{{ money(event.actual_cost) }}.</p>
+    {% elif blockers %}
+    <p>Complete these steps before closing the event.</p>
+    <ul class="event-attention">{% for blocker in blockers %}<li>{{ blocker }}</li>{% endfor %}</ul>
+    {% elif can_close %}
+    <form method="post" class="event-action-form">
+        {{ ui.csrf() }}
+        {% if not finance.expenses and not finance.approved_budget %}
+        <label>Actual cost (PHP)<input type="number" min="0" step="0.01" name="actual_cost" value="{{ event.actual_cost|default(0,true) }}" required></label>
+        {% else %}
+        <p>The closeout uses the verified actual total above.</p>
+        {% endif %}
+        <label>Closeout notes (optional)<textarea name="note" maxlength="1000" rows="3"></textarea></label>
+        <button class="btn btn-primary">Close event</button>
+    </form>
+    {% else %}
+    <p>An Admin can close the event after its scheduled end.</p>
+    {% endif %}
+</section>
+{% endblock %}

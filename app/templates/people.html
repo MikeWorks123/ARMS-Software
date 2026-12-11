@@ -42,7 +42,9 @@
 </label>
 {% endmacro %}
 
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
+{% set fields = custom_table('users', page.items) %}
 <div class="people-page">
     <div class="page-heading people-page-heading">
         <h1>Users &amp; Departments</h1>
@@ -82,6 +84,7 @@
                     <input id="new-password" type="password" name="password" minlength="12" autocomplete="new-password" required>
                 </label>
                 {{ choice_fields() }}
+                {{ custom.inputs(fields.all_columns, prefix='new-user') }}
                 <p>Requesters see their own requests and those assigned to their duty. Staff can read all requests.</p>
                 <div class="form-actions">
                     <button class="btn btn-primary">Create user</button>
@@ -96,6 +99,7 @@
                 <h2 id="people-directory-heading">User Directory</h2>
                 <p>{{ page.total }} {{ 'user' if page.total == 1 else 'users' }}</p>
             </div>
+            {{ custom.link(fields) }}
             {{ actions('users', true) }}
         </div>
 
@@ -103,12 +107,13 @@
             {{ ui.field('search', 'Name or email', 'search') }}
             {{ ui.choices('department', 'Department', departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}
             {{ ui.choices('active', 'Status', [('1', 'Active'), ('0', 'Inactive')]) }}
+            {{ custom.filters(fields) }}
             <div class="people-filter-actions">
                 {{ ui.filters_end() }}
             </div>
         </form>
 
-        <table class="people-table" aria-labelledby="people-directory-heading" role="table">
+        <div class="table-scroll" role="region" aria-label="User directory" tabindex="0"><table class="people-table" aria-labelledby="people-directory-heading" role="table">
             <thead role="rowgroup">
                 <tr role="row">
                     <th scope="col" role="columnheader">Name</th>
@@ -117,6 +122,7 @@
                     <th scope="col" role="columnheader">Access Role</th>
                     <th scope="col" role="columnheader">Duty</th>
                     <th scope="col" role="columnheader">Status</th>
+                    {{ custom.headers(fields) }}
                     <th scope="col" role="columnheader">Actions</th>
                 </tr>
             </thead>
@@ -145,6 +151,7 @@
                             {{ 'Active' if user.is_active else 'Inactive' }}
                         </span>
                     </td>
+                    {{ custom.cells(fields,user) }}
                     <td class="people-action" role="cell">
                         {% if can_edit %}
                         <a class="btn btn-secondary people-edit-button" href="#edit-access-{{ user.id }}"
@@ -156,7 +163,7 @@
                 </tr>
                 {% if can_edit %}
                 <tr class="people-editor" id="edit-access-{{ user.id }}" role="row" tabindex="-1">
-                    <td colspan="7" role="cell">
+                    <td colspan="{{ 7 + fields.columns|length }}" role="cell">
                         <div class="people-editor-heading">
                             <h3>Edit access for {{ user.name }}</h3>
                             <a href="#directory-user-{{ user.id }}" class="people-close-editor">Close editor</a>
@@ -166,6 +173,7 @@
                             <input type="hidden" name="action" value="access">
                             <input type="hidden" name="user_id" value="{{ user.id }}">
                             {{ choice_fields(user) }}
+                            {{ custom.inputs(fields.all_columns, fields['values'].get(user.id|string), prefix='user-' ~ user.id) }}
                             <label for="status-{{ user.id }}">
                                 Status
                                 <select id="status-{{ user.id }}" name="active">
@@ -192,10 +200,10 @@
                 </tr>
                 {% endif %}
                 {% else %}
-                <tr class="people-no-results" role="row"><td colspan="7" role="cell">No matching users.</td></tr>
+                <tr class="people-no-results" role="row"><td colspan="{{ 7 + fields.columns|length }}" role="cell">No matching users.</td></tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {{ ui.paging(page) }}
     </section>
 </div>

@@ -1,0 +1,55 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% import "event_status.html" as status %}
+{% block title %}Event Tracker | RequestHub{% endblock %}
+{% block event_content %}
+<div class="page-heading">
+    <h1>Event Tracker</h1>
+    <a class="btn btn-primary" href="{{ url_for('events.create') }}">New event request</a>
+</div>
+<section class="panel" aria-label="Event requests">
+    <div class="event-tracker-toolbar">
+        <p>{{ page.total }} {{ 'event' if page.total == 1 else 'events' }}</p>
+        {% if can_manage %}<a class="btn btn-secondary" href="{{ url_for('events.export', **request.args.to_dict()) }}">Export matching CSV</a>{% endif %}
+    </div>
+    {% set advanced = request.args.get('department') or request.args.get('coordinator') or request.args.get('status') or request.args.get('from_date') or request.args.get('to_date') or request.args.get('attention') %}
+    <form class="event-tracker-filters" method="get">
+        <div class="event-tracker-primary">
+            {{ ui.field('q', 'Event or reference', 'search') }}
+            {{ ui.choices('readiness', 'Readiness', readiness_options) }}
+            <div class="form-actions">{{ ui.filters_end() }}</div>
+        </div>
+        <details{% if advanced %} open{% endif %}>
+            <summary>More filters</summary>
+            <div class="event-tracker-extra">
+                {{ ui.choices('department', 'Department', departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}
+                {{ ui.choices('coordinator', 'Coordinator', coordinators|map(attribute='id')|zip_labels(coordinators|map(attribute='name'))) }}
+                {{ ui.choices('status', 'Approval stage', statuses) }}
+                {{ ui.field('from_date', 'From date', 'date') }}
+                {{ ui.field('to_date', 'To date', 'date') }}
+                <label class="event-check event-attention-filter"><input type="checkbox" name="attention" value="1"{% if request.args.get('attention') == '1' %} checked{% endif %}> Needs attention</label>
+            </div>
+        </details>
+    </form>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Event results">
+        <table class="event-workspace-table">
+            <thead><tr><th scope="col">Event</th><th scope="col">Schedule</th><th scope="col">Department</th><th scope="col">Coordinator</th><th scope="col">Approval stage</th><th scope="col">Readiness</th></tr></thead>
+            <tbody>
+                {% for event in page.items %}
+                <tr>
+                    <td><a class="event-name" href="{{ url_for('events.detail', event_id=event.id) }}">{{ event.name }}</a><br><small>{{ event.reference_no }}</small></td>
+                    <td>{{ event_datetime(event.starts_at) }}<br><small>{{ event.venue }}</small></td>
+                    <td>{{ event.department.name if event.department else '—' }}</td>
+                    <td>{{ event.assignee.name if event.assignee else 'Unassigned' }}</td>
+                    <td>{{ status.badge(event.status) }}</td>
+                    <td>{{ status.badge(readiness_labels.get(event.id, '—')) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6">No event requests match your filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ ui.paging(page) }}
+</section>
+{% endblock %}

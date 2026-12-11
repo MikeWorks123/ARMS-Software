@@ -1,0 +1,43 @@
+.event-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: .75rem;
+}
+.event-metrics .panel {
+    display: grid;
+    align-content: start;
+    gap: .3rem;
+}
+.event-metrics strong {
+    color: var(--rh-text);
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+}
+.event-chart-scroll {
+    overflow-x: auto;
+}
+.event-chart {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(2.2rem, 1fr));
+    min-width: 28rem;
+    gap: .55rem;
+}
+.event-chart > div {
+    display: grid;
+    grid-template-rows: auto 8rem auto;
+    justify-items: center;
+    gap: .35rem;
+}
+.event-chart-track {
+    display: flex;
+    align-items: end;
+    width: min(100%, 2.75rem);
+    background: var(--rh-surface-soft);
+    border-radius: .25rem .25rem 0 0;
+}
+.event-chart-bar {
+    display: block;
+    width: 100%;
+    background: var(--rh-chart-blue);
+    border-radius: .25rem .25rem 0 0;
+}

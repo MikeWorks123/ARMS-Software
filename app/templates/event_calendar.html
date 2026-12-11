@@ -1,0 +1,87 @@
+{% extends "event_base.html" %}
+{% block title %}Event Calendar | RequestHub{% endblock %}
+{% macro calendar_event(entry, linkable, readiness, registration_open, has_registration) %}
+{% set event = entry.event %}
+{% set href = url_for('events.detail', event_id=event.id) if linkable else none %}
+<li class="event-calendar-card{% if readiness == 'Ready' %} event-calendar-ready{% endif %}">
+    {% if href %}<a href="{{ href }}"><strong>{{ event.name }}</strong></a>{% else %}<strong>{{ event.name }}</strong>{% endif %}
+    <span>{{ entry.time }} · {{ event.venue }}</span>
+    {% if linkable and readiness and readiness != 'Ready' %}<small>{{ readiness }}</small>{% endif %}
+    {% if has_registration or registration_open %}
+    <a href="{{ url_for('event_attendance.employee_rsvp', event_id=event.id) }}">{{ 'My registration' if has_registration else 'Register' }}</a>
+    {% endif %}
+</li>
+{% endmacro %}
+{% block event_content %}
+<div class="page-heading">
+    <h1>Event Calendar</h1>
+    <a class="btn btn-primary" href="{{ url_for('events.create') }}">New event request</a>
+</div>
+<section class="panel event-calendar-panel" aria-labelledby="calendar-heading">
+    <div class="event-calendar-heading">
+        <h2 id="calendar-heading">{{ window.title }}</h2>
+        <nav class="event-calendar-views" aria-label="Calendar view">
+            {% for view, label in [('month','Month'),('week','Week'),('agenda','Agenda')] %}
+            <a href="{{ url_for('events.calendar', view=view, date=window.anchor.isoformat()) }}"
+               {% if window.view == view %}aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+    <nav class="event-calendar-period" aria-label="Calendar period">
+        {% if window.previous %}
+        <a href="{{ url_for('events.calendar', view=window.view, date=window.previous.isoformat()) }}">Previous {{ window.view }}</a>
+        {% endif %}
+        <a href="{{ url_for('events.calendar', view=window.view) }}">Today</a>
+        {% if window.next %}
+        <a href="{{ url_for('events.calendar', view=window.view, date=window.next.isoformat()) }}">Next {{ window.view }}</a>
+        {% endif %}
+    </nav>
+    {% if window.view == 'agenda' %}
+    <div class="event-agenda">
+        {% for day in calendar.days if day.events %}
+        <section>
+            <h3>{{ day.label }}</h3>
+            <ul>
+                {% for entry in day.events %}
+                {{ calendar_event(entry, entry.event.id in detail_event_ids, readiness_labels.get(entry.event.id), entry.event.id in registration_ids, entry.event.id in employee_rsvps) }}
+                {% endfor %}
+            </ul>
+        </section>
+        {% else %}
+        <p>No upcoming events scheduled in this period.</p>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="table-scroll event-calendar-scroll" tabindex="0" role="region" aria-label="Event calendar grid">
+        <table class="event-calendar-grid">
+            <thead><tr>{% for day_name in calendar.weekdays %}<th scope="col">{{ day_name[:3] }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for week in calendar.weeks %}
+                <tr>
+                    {% for day in week %}
+                    <td class="{% if day.today %}event-calendar-today{% endif %}{% if window.view == 'month' and not day.in_month %} event-calendar-adjacent{% endif %}">
+                        <div class="event-calendar-day">
+                            <time datetime="{{ day.date.isoformat() }}" aria-label="{{ day.label }}">{{ day.date.day }}</time>
+                            {% if day.can_add %}
+                            <a href="{{ url_for('events.create', day=day.date.isoformat()) }}" aria-label="Add event on {{ day.label }}" title="Add event on {{ day.label }}">+</a>
+                            {% endif %}
+                        </div>
+                        {% if day.events %}
+                        <ul>
+                            {% for entry in day.events %}
+                            {{ calendar_event(entry, entry.event.id in detail_event_ids, readiness_labels.get(entry.event.id), entry.event.id in registration_ids, entry.event.id in employee_rsvps) }}
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    <p class="event-timezone">Event times use Asia/Manila.</p>
+</section>
+{% endblock %}
+

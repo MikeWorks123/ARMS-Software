@@ -1,0 +1,130 @@
+.event-workspace-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+.event-workspace-summary .panel {
+    min-width: 0;
+    margin: 0;
+    padding: 1rem;
+}
+
+.event-workspace-label {
+    display: block;
+    color: var(--rh-muted);
+    font-size: 0.82rem;
+    font-weight: 650;
+}
+
+.event-workspace-value {
+    display: block;
+    margin-top: 0.28rem;
+    overflow-wrap: anywhere;
+}
+
+.event-workspace-summary p {
+    margin: 0.2rem 0 0;
+    color: var(--rh-muted);
+    font-size: 0.88rem;
+    overflow-wrap: anywhere;
+}
+
+.event-workspace-heading {
+    margin-bottom: 1rem;
+}
+
+.event-workspace-heading .event-badges {
+    margin-top: 0.6rem;
+}
+
+.event-workspace-callout {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    margin-bottom: 1rem;
+    padding: 0.9rem 1rem;
+    border-radius: var(--rh-radius);
+    background: var(--rh-warning-bg);
+    color: var(--rh-warning);
+}
+
+.event-workspace-callout p {
+    margin: 0.25rem 0 0;
+}
+
+.event-venues-action,
+#event-review-actions {
+    scroll-margin-top: 5rem;
+}
+
+.event-tracker-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--rh-border);
+}
+
+.event-tracker-toolbar p {
+    margin: 0;
+    color: var(--rh-muted);
+}
+
+.event-tracker-filters {
+    margin-block: 0.9rem;
+}
+
+.event-tracker-primary,
+.event-tracker-extra {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.7rem;
+}
+
+.event-tracker-filters label {
+    margin: 0;
+}
+
+.event-tracker-extra {
+    margin-top: 0.75rem;
+}
+
+.event-tracker-filters details {
+    margin-top: 0.65rem;
+}
+
+.event-tracker-filters .event-attention-filter {
+    align-self: center;
+}
+
+.event-workspace-table td small {
+    color: var(--rh-muted);
+}
+
+.event-workspace-table .event-name {
+    font-weight: 650;
+    text-decoration-thickness: 0.07em;
+    text-underline-offset: 0.15em;
+}
+
+@media (max-width: 740px) {
+    .event-tracker-primary,
+    .event-tracker-extra {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 580px) {
+    .event-workspace-summary,
+    .event-tracker-primary,
+    .event-tracker-extra {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

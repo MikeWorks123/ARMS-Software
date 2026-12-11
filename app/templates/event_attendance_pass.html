@@ -1,0 +1,12 @@
+{% if qr %}
+<div class="attn-pass">
+    <h2>Attendance pass</h2>
+    {% if attendee.checked_in_at %}
+    <p>Checked in {{ event_datetime(attendee.checked_in_at) }}.</p>
+    {% else %}
+    <p>Show the QR code or the attendance code to event staff at check-in.</p>
+    <img src="{{ qr }}" width="165" height="165" alt="QR attendance pass">
+    <p class="attn-code">{{ attendee.checkin_code }}</p>
+    {% endif %}
+</div>
+{% endif %}

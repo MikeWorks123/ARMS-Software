@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% import "list_controls.html" as ui with context %}
 {% block title %}All Requests | RequestHub{% endblock %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
+{% set fields = custom_table('requests', page.items) %}
 <div class="page-heading"><h1>All Requests</h1><a class="btn btn-secondary" href="{{ url_for('data_tools.filtered_export', **request.args.to_dict()) }}">Export matching requests</a></div>
 <section class="panel">
+    {{ custom.link(fields) }}
     <form class="filters" method="get">
         <label>Reference, title or requester<input type="search" name="search" value="{{ search }}"></label>
         <label>Type<select name="type"><option value="">All types</option>
@@ -18,15 +21,15 @@
         </select></label>
         {{ ui.field('from','From','date') }}{{ ui.field('to','Through','date') }}
         {{ ui.choices('department','Department',departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}
-        {{ ui.choices('mine','Owner',[('1','My requests')]) }}{{ ui.choices('order','Sort',[('oldest','Oldest first'),('newest','Newest first')]) }}{{ ui.filters_end() }}
+        {{ ui.choices('mine','Owner',[('1','My requests')]) }}{{ ui.choices('order','Sort',[('oldest','Oldest first'),('newest','Newest first')]) }}{{ custom.filters(fields) }}{{ ui.filters_end() }}
     </form>
     <div class="table-scroll"><table>
-        <thead><tr><th>Reference</th><th>Title</th><th>Requester</th><th>Type</th><th>Status</th><th>Submitted</th></tr></thead>
+        <thead><tr><th>Reference</th><th>Title</th><th>Requester</th><th>Type</th><th>Status</th><th>Submitted</th>{{ custom.headers(fields) }}</tr></thead>
         <tbody>{% for item in page.items %}
             <tr><td><a href="{{ url_for('requests_bp.track_request', request_id=item.id) }}">{{ item.reference_no }}</a></td>
                 <td>{{ item.title }}</td><td>{{ item.requester.name }}</td><td>{{ item.request_type|title }}</td><td>{{ item.status }}</td>
-                <td>{{ item.created_at.strftime('%d %b %Y') }}</td></tr>
-        {% else %}<tr><td colspan="6">No matching requests.</td></tr>{% endfor %}</tbody>
+                <td>{{ item.created_at.strftime('%d %b %Y') }}</td>{{ custom.cells(fields,item) }}</tr>
+        {% else %}<tr><td colspan="{{ 6 + fields.columns|length }}">No matching requests.</td></tr>{% endfor %}</tbody>
     </table></div>
     {{ ui.paging(page) }}
 </section>

@@ -1,0 +1,32 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block event_content %}
+<h1>Event templates</h1>
+<details class="panel form-panel"><summary>Add template</summary>
+<form method="post">
+    {{ ui.csrf() }}<input type="hidden" name="action" value="create">
+    <label>Name<input name="name" maxlength="100" required></label>
+    <label>Default purpose<textarea name="purpose" maxlength="1000" rows="3"></textarea></label>
+    <label>Preferred venue<input name="venue" maxlength="160"></label>
+    <div class="event-form-pair">
+        <label>Setup minutes<input type="number" name="setup_minutes" min="0" max="1440" value="0"></label>
+        <label>Teardown minutes<input type="number" name="teardown_minutes" min="0" max="1440" value="0"></label>
+    </div>
+    <label>Checklist items<textarea name="task_titles" rows="6" placeholder="One item per line"></textarea></label>
+    <button class="btn btn-primary">Save template</button>
+</form>
+</details>
+<section class="panel">
+    <h2>Saved templates</h2>
+    <div class="table-scroll"><table><thead><tr><th scope="col">Template</th><th scope="col">Venue</th><th scope="col">Checklist items</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+    <tbody>{% for template in templates %}
+        <tr><td>{{ template.name }}</td><td>{{ template.venue or '—' }}</td><td>{{ template.task_titles|length }}</td>
+        <td>{{ 'Active' if template.active else 'Inactive' }}</td><td>
+            {% if template.active %}<a href="{{ url_for('events.create', template=template.id) }}">Use template</a>{% endif %}
+            <form method="post">{{ ui.csrf() }}<input type="hidden" name="action" value="set-status"><input type="hidden" name="template_id" value="{{ template.id }}">
+                <button class="btn btn-secondary" name="active" value="{{ '0' if template.active else '1' }}">{{ 'Deactivate' if template.active else 'Activate' }}</button>
+            </form>
+        </td></tr>
+    {% else %}<tr><td colspan="5">No templates have been added.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

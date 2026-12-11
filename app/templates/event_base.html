@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block page_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/events.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_workspace.css') }}">
+{% block event_head %}{% endblock %}
+{% endblock %}
+{% block content %}
+<nav class="event-nav" aria-label="Event Management">
+    <a href="{{ url_for('events.calendar') }}" {% if request.endpoint == 'events.calendar' %}aria-current="page"{% endif %}>Calendar</a>
+    <a href="{{ url_for('events.index') }}" {% if request.endpoint == 'events.index' %}aria-current="page"{% endif %}>Tracker</a>
+    <a href="{{ url_for('venues.index') }}" {% if request.blueprint == 'venues' %}aria-current="page"{% endif %}>Venue Directory</a>
+    {% if allowed('supplies') %}
+    <a href="{{ url_for('events.wishlist') }}" {% if request.endpoint == 'events.wishlist' %}aria-current="page"{% endif %}>Inventory Wishlist</a>
+    {% endif %}
+    {% if allowed('finance') %}
+    <a href="{{ url_for('event_expense.queue') }}" {% if request.endpoint == 'event_expense.queue' %}aria-current="page"{% endif %}>Event Finance</a>
+    {% endif %}
+    {% if can_manage %}
+    <a href="{{ url_for('events.analytics') }}" {% if request.endpoint == 'events.analytics' %}aria-current="page"{% endif %}>Analytics</a>
+    <a href="{{ url_for('events.templates') }}" {% if request.endpoint == 'events.templates' %}aria-current="page"{% endif %}>Templates</a>
+    {% endif %}
+</nav>
+{% block event_content %}{% endblock %}
+{% endblock %}
+

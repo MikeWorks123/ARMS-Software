@@ -11,5 +11,10 @@
         <a class="btn btn-primary" href="{{ url_for('requests_bp.new_request',request_type=kind) }}">Request {{ name|lower }}</a>
     </article>
     {% endfor %}
+    <article class="panel catalog-card">
+        <h2>Event Management</h2>
+        <p>Request an event, reserve inventory, and track shortages and approvals.</p>
+        <a class="btn btn-primary" href="{{ url_for('events.create') }}">Request an event</a>
+    </article>
 </div>
 {% endblock %}

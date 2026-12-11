@@ -4,6 +4,7 @@ from flask import current_app
 from app.desk import service_due
 from app.services.finance import allocate
 from app.services.reviews import start_review
+from app.services.custom_fields import save_values
 from app.services.stock_service import reserve_supplies
 from app.services.vehicle_service import select_vehicle
 from extensions import db
@@ -85,6 +86,7 @@ def create_request(user, data):
 
     db.session.flush()
     allocate(item, user, data)
+    save_values('requests', item, data.get('custom_values', {}))
     if not current_app.config.get("POWER_AUTOMATE_URL"):
         db.session.flush()
         start_review(item)

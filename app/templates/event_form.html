@@ -1,0 +1,148 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}{{ 'Edit Event' if event else 'New Event Request' }} | RequestHub{% endblock %}
+{% block event_head %}<script src="{{ url_for('static', filename='js/events.js') }}" defer></script>{% endblock %}
+{% macro stock_row(key, row, items) %}
+<fieldset class="event-line" data-row>
+    <legend>Inventory item</legend>
+    <input type="hidden" name="stock_key[]" value="{{ key }}" data-row-key>
+    <div class="event-line-fields">
+        <label>Item
+            <select name="stock_item_{{ key }}" data-name="stock_item">
+                <option value="">Choose an item</option>
+                {% for item in items %}
+                <option value="{{ item.id }}" data-available="{{ item.available_quantity }}" data-unit="{{ item.unit or 'pcs' }}" {% if row.item_id|string == item.id|string %}selected{% endif %}>{{ item.name }} · {{ item.available_quantity }} {{ item.unit or 'pcs' }} available</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Total quantity needed<input type="number" min="1" max="1000000" name="stock_quantity_{{ key }}" data-name="stock_quantity" value="{{ row.quantity|default('', true) }}"></label>
+        <label class="event-check"><input type="checkbox" name="stock_essential_{{ key }}" data-name="stock_essential" value="on" {% if row.essential %}checked{% endif %}> Essential</label>
+        <label class="event-check"><input type="checkbox" name="stock_returnable_{{ key }}" data-name="stock_returnable" value="on" {% if row.returnable %}checked{% endif %}> Return after event</label>
+        <button type="button" class="btn btn-secondary event-remove" data-remove aria-label="Remove inventory item" hidden>Remove</button>
+    </div>
+    <p class="event-form-note" data-stock-preview aria-live="polite" hidden></p>
+</fieldset>
+{% endmacro %}
+{% macro wish_row(key, row) %}
+<fieldset class="event-line" data-row>
+    <legend>Wishlist item</legend>
+    <input type="hidden" name="wish_key[]" value="{{ key }}" data-row-key>
+    <div class="event-line-fields event-wish-fields">
+        <label>Item name <input name="wish_name_{{ key }}" data-name="wish_name" value="{{ row.name|default('', true) }}" maxlength="180"></label>
+        <label>Quantity <input type="number" min="1" max="1000000" name="wish_quantity_{{ key }}" data-name="wish_quantity" value="{{ row.quantity|default('', true) }}"></label>
+        <label>Unit <input name="wish_unit_{{ key }}" data-name="wish_unit" value="{{ row.unit|default('', true) }}" maxlength="30" list="event-unit-choices"></label>
+        <label class="event-check"><input type="checkbox" name="wish_essential_{{ key }}" data-name="wish_essential" value="on" {% if row.essential %}checked{% endif %}> Essential</label>
+        <button type="button" class="btn btn-secondary event-remove" data-remove aria-label="Remove wishlist item" hidden>Remove</button>
+    </div>
+</fieldset>
+{% endmacro %}
+{% block event_content %}
+<div class="page-heading">
+    <h1>{{ 'Edit event' if event else 'New event request' }}</h1>
+    <a class="btn btn-secondary" href="{{ url_for('events.detail', event_id=event.id) if event else url_for('events.index') }}">Cancel</a>
+</div>
+{% if not event and templates %}
+<section class="panel event-template-picker" aria-label="Event template">
+    <form method="get" action="{{ url_for('events.create') }}" class="event-inline-form">
+        {% if request.args.get('day') %}<input type="hidden" name="day" value="{{ request.args.get('day') }}">{% endif %}
+        <label>Template
+            <select name="template">
+                <option value="">Blank event</option>
+                {% for template in templates %}
+                <option value="{{ template.id }}" {% if template.id|string == form.get('template_id', '')|string %}selected{% endif %}>{{ template.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button class="btn btn-secondary">Load template</button>
+    </form>
+</section>
+{% endif %}
+{% set items = inventory|default(inventory_options|default([])) %}
+{% set min_datetime = tomorrow|string + 'T00:00' %}
+<form class="event-request-form" method="post">
+    {{ ui.csrf() }}
+    {% if form.get('template_id') %}<input type="hidden" name="template_id" value="{{ form.get('template_id') }}">{% endif %}
+    <section class="panel" aria-labelledby="event-details-heading">
+        <h2 id="event-details-heading">Event details</h2>
+        <div class="event-form-grid">
+            <label class="event-form-wide">Event name<input name="name" value="{{ form.get('name', '') }}" maxlength="180" required></label>
+            <label class="event-form-wide">Purpose<textarea name="purpose" rows="3" maxlength="2000" required>{{ form.get('purpose', '') }}</textarea></label>
+            <label>Venue<select name="venue_id" required>
+                <option value="">Choose a registered venue</option>
+                {% for venue in venues %}<option value="{{ venue.id }}" {% if venue.id|string == form.get('venue_id','')|string %}selected{% endif %}>{{ venue.name }} · {{ venue.kind }}</option>{% endfor %}
+            </select></label>
+            <label id="event-room-field">Room or hall<select name="venue_space_id">
+                <option value="">Choose a room or hall if the venue lists one</option>
+                {% for venue in venues %}{% for room in venue.spaces if room.active %}
+                <option value="{{ room.id }}" data-venue="{{ venue.id }}" {% if room.id|string == form.get('venue_space_id','')|string %}selected{% endif %}>{{ venue.name }} · {{ room.name }}</option>
+                {% endfor %}{% endfor %}
+            </select></label>
+            <div class="event-form-wide event-form-note">
+                <p><a href="{{ url_for('venues.index') }}">Browse the Venue Directory</a> · <a href="{{ url_for('venues.suggest') }}">Suggest a venue</a></p>
+                {% if not venues %}<p>Ask Admin to register a venue before submitting.</p>{% endif %}
+                <p data-venue-facts hidden></p>
+                <ul data-venue-resources hidden aria-label="Items the venue can provide"></ul>
+            </div>
+            <label>Expected attendance<input name="expected_attendance" value="{{ form.get('expected_attendance', '') }}" type="number" min="1" max="1000000" required></label>
+            <label>Starts<input name="starts_at" type="datetime-local" min="{{ min_datetime }}" value="{{ form.get('starts_at', '') }}" required></label>
+            <label>Ends<input name="ends_at" type="datetime-local" min="{{ min_datetime }}" value="{{ form.get('ends_at', '') }}" required></label>
+            <label>Setup time in minutes<input name="setup_minutes" type="number" min="0" max="1440" value="{{ form.get('setup_minutes', 0) }}"></label>
+            <label>Teardown time in minutes<input name="teardown_minutes" type="number" min="0" max="1440" value="{{ form.get('teardown_minutes', 0) }}"></label>
+            <label>Calendar visibility<select name="visibility">
+                <option value="Company" {% if form.get('visibility','Company') == 'Company' %}selected{% endif %}>Company</option>
+                <option value="Private" {% if form.get('visibility') == 'Private' %}selected{% endif %}>Private</option>
+            </select></label>
+            <label>Estimated budget (PHP)<input type="number" step="0.01" min="0" max="999999999.99" name="budget_estimate" value="{{ form.get('budget_estimate', '') }}"></label>
+            <label>Cost center<select name="cost_center_id">
+                <option value="">No cost center</option>
+                {% for center in cost_centers %}<option value="{{ center.id }}" {% if center.id|string == form.get('cost_center_id','')|string %}selected{% endif %}>{{ center.code }} · {{ center.name }}</option>{% endfor %}
+            </select></label>
+            {% if approvers %}
+            <label>Department approver<select name="department_approver_id" required>
+                <option value="">Choose an approver</option>
+                {% for approver in approvers %}<option value="{{ approver.id }}" {% if approver.id|string == form.get('department_approver_id','')|string or (approvers|length == 1 and not form.get('department_approver_id')) %}selected{% endif %}>{{ approver.name }}</option>{% endfor %}
+            </select></label>
+            {% else %}
+            <p class="event-form-wide event-form-note">Ask Admin to assign an eligible approver for your department before submitting.</p>
+            {% endif %}
+        </div>
+        <p>Use Manila time. The earliest event date is {{ tomorrow }}. Private events are visible to the organizer and authorized reviewers.</p>
+    </section>
+    <section class="panel" aria-labelledby="event-inventory-heading" data-repeat-section>
+        <div class="event-section-heading">
+            <h2 id="event-inventory-heading">Admin inventory</h2>
+            <button class="btn btn-secondary" type="button" data-add hidden>Add inventory item</button>
+        </div>
+        <p>Enter the total event need. When Admin confirms matching venue supplies, RequestHub sends the remaining quantity to Inventory and creates a wishlist request for any shortage.</p>
+        {% if items %}
+        <div data-lines>
+            {% for row in stock_rows %}{{ stock_row(row.key, row, items) }}
+            {% else %}{{ stock_row('s1', {}, items) }}
+            {% endfor %}
+        </div>
+        <template data-line-template>{{ stock_row('new', {}, items) }}</template>
+        {% else %}
+        <p>No active inventory items to select. You can add a wishlist item below.</p>
+        {% endif %}
+    </section>
+    <section class="panel" aria-labelledby="event-wishlist-heading" data-repeat-section>
+        <div class="event-section-heading">
+            <h2 id="event-wishlist-heading">Inventory wishlist</h2>
+            <button class="btn btn-secondary" type="button" data-add hidden>Add wishlist item</button>
+        </div>
+        <p>Use the wishlist for an item outside the inventory catalog. Admin reviews it before Inventory acts.</p>
+        <div data-lines>
+            {% for row in wish_rows %}{{ wish_row(row.key, row) }}
+            {% else %}{{ wish_row('w1', {}) }}
+            {% endfor %}
+        </div>
+        <template data-line-template>{{ wish_row('new', {}) }}</template>
+        <datalist id="event-unit-choices">
+            {% for code, label in unit_options|default([]) %}<option value="{{ label }}"></option>{% endfor %}
+        </datalist>
+    </section>
+    <script type="application/json" id="requesthub-venue-options">{{ venue_options|tojson }}</script>
+    <button class="btn btn-primary" {% if not approvers or not venues %}disabled{% endif %}>{{ 'Save and resubmit' if event else 'Submit event request' }}</button>
+</form>
+{% endblock %}
+

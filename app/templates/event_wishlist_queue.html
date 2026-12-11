@@ -1,0 +1,30 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block event_content %}
+<h1>Event inventory wishlist</h1>
+<section class="panel">
+    <form class="filters">
+        {{ ui.field('q','Event or item') }}
+        {{ ui.choices('status','Wishlist status',statuses,empty='Open wishlist items') }}
+        {{ ui.filters_end() }}
+    </form>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Event</th><th scope="col">Item</th><th scope="col">Quantity</th><th scope="col">Needed by</th>
+            <th scope="col">Expected</th><th scope="col">Status</th><th scope="col">Purchase order</th></tr></thead>
+        <tbody>{% for wish in page.items %}{% set event = wish.line.event %}
+        <tr>
+            <td><a href="{{ url_for('events.detail',event_id=event.id) }}#event-inventory">{{ event.reference_no }} · {{ event.name }}</a></td>
+            <td>{{ wish.line.description }}{% if wish.line.essential %} <span class="event-status">Essential</span>{% endif %}</td>
+            <td>{{ wish.quantity }} {{ wish.line.unit or '' }}</td>
+            <td>{{ event_datetime(event.blocking_starts_at) }}</td>
+            <td>{{ wish.expected_on or '—' }}
+                {% if wish.expected_on and wish.expected_on > local_day(event.blocking_starts_at) %}<strong>After setup</strong>{% endif %}
+            </td>
+            <td>{{ wish.status }}</td>
+            <td>{{ wish.purchase_order.reference if wish.purchase_order else '—' }}</td>
+        </tr>
+        {% else %}<tr><td colspan="7">No wishlist items match these filters.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {{ ui.paging(page) }}
+</section>
+{% endblock %}

@@ -1,52 +1,45 @@
-
 {% extends "base.html" %}
+{% from "shell_controls.html" import theme_control %}
 
 {% block title %}Sign In | RequestHub{% endblock %}
 
 {% block auth_content %}
-<div class="login-layout">
-    <div class="login-brand-panel">
-        <div class="login-brand">RequestHub</div>
+<main class="login-layout rh-login">
+    <section class="login-brand-panel rh-login-brand" aria-labelledby="login-product-name">
+        <div class="rh-login-mark"><span class="brand-icon" aria-hidden="true">R</span>RequestHub</div>
         <div class="login-message">
-            <h1>Everything your workplace needs, in one place.</h1>
-            <p>Submit requests, monitor approvals and manage company resources.</p>
+            <p class="rh-login-headline" id="login-product-name">Company Request Portal</p>
+            <p>Manage office supplies, vehicle bookings, business travel, and events in one place.</p>
         </div>
-        <small>INTERNAL COMPANY REQUEST MANAGEMENT</small>
-    </div>
-
-    <div class="login-form-panel">
-        <form class="login-box" method="POST">
+    </section>
+    <section class="login-form-panel rh-login-form" aria-labelledby="login-form-title">
+        <div class="rh-login-tools">
+            <div class="rh-login-mobile-brand"><span class="brand-icon" aria-hidden="true">R</span>RequestHub</div>
+            {{ theme_control() }}
+        </div>
+        <form class="login-box" method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            <h2>Welcome back</h2>
-            <p>Sign in to your company portal.</p>
+            <h1 id="login-form-title">Sign in</h1>
+            <p>Use your company account to access RequestHub.</p>
+
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+                <div class="alert {{ category }}" role="{{ 'alert' if category in ('danger', 'error', 'warning') else 'status' }}">{{ message }}</div>
+            {% endfor %}
 
             <label for="email">Company email</label>
-            <input type="email" id="email" name="email" autocomplete="username" required
-                   placeholder="name@company.com">
+            <input type="email" id="email" name="email" autocomplete="username" required placeholder="name@company.com">
 
             <label for="password">Password</label>
-            <input type="password" id="password" name="password" autocomplete="current-password" required
-                   placeholder="Enter your password">
+            <input type="password" id="password" name="password" autocomplete="current-password" required>
 
-            <button class="btn btn-primary full-width">
-                Sign In
-            </button>
+            <button class="btn btn-primary full-width">Sign In</button>
 
             {% if microsoft_enabled %}
-            <div class="login-divider">OR</div>
-
-            <a class="btn microsoft-btn"
-               href="{{ url_for('auth.microsoft_login') }}">
-                <span>▦</span> Continue with Microsoft 365
-            </a>
+            <div class="login-divider">or</div>
+            <a class="btn microsoft-btn" href="{{ url_for('auth.microsoft_login') }}">Continue with Microsoft 365</a>
             {% endif %}
-
-            {% for category, message in
-                get_flashed_messages(with_categories=true) %}
-                <div class="alert {{ category }}">{{ message }}</div>
-            {% endfor %}
         </form>
-    </div>
-</div>
+    </section>
+</main>
 {% endblock %}

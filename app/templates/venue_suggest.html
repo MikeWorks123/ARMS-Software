@@ -1,0 +1,30 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Suggest a venue | RequestHub{% endblock %}
+{% block event_content %}
+<div class="page-heading"><h1>Suggest a venue</h1><a class="btn btn-secondary" href="{{ url_for('venues.index') }}">Venue Directory</a></div>
+<section class="panel form-panel">
+    <form method="post">
+        {{ ui.csrf() }}
+        <label>Venue name<input name="name" required maxlength="180" value="{{ request.form.get('name','') }}"></label>
+        <label>Location or address<textarea name="address" required maxlength="500" rows="2">{{ request.form.get('address','') }}</textarea></label>
+        <label>Venue type<select name="kind">
+            {% for kind in kinds %}<option {% if request.form.get('kind','External') == kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}
+        </select></label>
+        <label>Booking or contact notes (optional)<textarea name="note" maxlength="1000" rows="3">{{ request.form.get('note','') }}</textarea></label>
+        <button class="btn btn-primary">Submit suggestion</button>
+    </form>
+</section>
+<section class="panel"><h2>My venue suggestions</h2>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Venue</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Admin response</th></tr></thead>
+        <tbody>{% for entry in page.items %}
+        <tr><th scope="row">{{ entry.name }}</th><td>{{ entry.address }}</td><td>{{ entry.status }}</td><td>
+            {% if entry.venue and entry.venue.active %}<a href="{{ url_for('venues.detail',venue_id=entry.venue_id) }}">View registered venue</a><br>{% endif %}
+            {{ entry.decision_note or '—' }}
+        </td></tr>
+        {% else %}<tr><td colspan="4">You have no venue suggestions.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {{ ui.paging(page) }}
+</section>
+{% endblock %}

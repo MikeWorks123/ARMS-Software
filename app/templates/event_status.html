@@ -1,0 +1,5 @@
+{% macro badge(value) %}
+{% set good = value in ('Ready', 'Approved', 'Closed') %}
+{% set pending = value in ('Venue confirmation pending', 'Essential items pending', 'Awaiting approval', 'Ready with exception', 'Pending Department', 'Pending Admin', 'Revision Requested') %}
+<span class="event-badge{% if good %} event-badge-ready{% elif pending %} event-badge-pending{% endif %}">{{ value }}</span>
+{% endmacro %}

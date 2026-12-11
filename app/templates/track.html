@@ -1,8 +1,10 @@
 
 {% extends "base.html" %}
 
+{% import 'custom_controls.html' as custom with context %}
 {% block title %}Track Request | RequestHub{% endblock %}
 
+{% block page_head %}{% if item.vehicle_details %}<link rel="stylesheet" href="{{ url_for('static',filename='css/vehicle_closeout.css') }}">{% endif %}{% endblock %}
 {% block content %}
 <div class="page-heading">
     <div>
@@ -46,6 +48,15 @@
 {% if item.cost_center %}<section class="panel"><h2>Cost center</h2><p>{{ item.cost_center.code }} · {{ item.cost_center.name }} · {{ item.budget_year }}</p>{% if item.finance_required %}<p>Finance approval required for budget overrun.</p>{% endif %}</section>{% endif %}
 {% if item.travel_details and (item.status in ('Approved','Completed') or item.settlement) %}
 <section class="panel"><a class="btn btn-secondary" href="{{ url_for('finance.expenses',key=item.id) }}">Travel expenses and reimbursement</a></section>
+{% endif %}
+{% set fields = custom_table('requests',[item]) %}
+{% if fields.all_columns %}
+<section class="panel"><h2>Custom details</h2>
+    <dl>{% for column in fields.columns %}
+        <dt>{{ column.label }}</dt><dd>{{ fields['values'].get(item.id|string, {}).get(column.id) or '—' }}</dd>
+    {% endfor %}</dl>
+    {{ custom.edit_link(fields,item) }}
+</section>
 {% endif %}
 {% include "desk_ownership.html" %}
 {% include "fleet_trip.html" %}

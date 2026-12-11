@@ -1,0 +1,264 @@
+{% extends "event_expense_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% from "event_expense_format.html" import money %}
+{% block title %}Budget &amp; expenses | {{ event.reference_no }} | RequestHub{% endblock %}
+
+{% macro text_value(record, key) %}{{ record|attr(key) if record and record|attr(key) is not none else '' }}{% endmacro %}
+
+{% macro options(label, field, entries, selected) %}
+<label>{{ label }}
+    <select name="{{ field }}" required>
+        <option value="">Choose {{ label|lower }}</option>
+        {% for entry in entries %}<option value="{{ entry }}" {% if selected == entry %}selected{% endif %}>{{ entry }}</option>{% endfor %}
+    </select>
+</label>
+{% endmacro %}
+
+{% macro main_fields(record) %}
+    {{ options('Phase', 'phase', finance.phases, record.phase if record else none) }}
+    {{ options('Category', 'category', finance.categories, record.category if record else none) }}
+    <label class="event-finance-wide">Description
+        <input name="description" maxlength="250" value="{{ text_value(record, 'description') }}" required>
+    </label>
+    <label>Cost center
+        <select name="cost_center_id">
+            <option value="">Use event cost center</option>
+            {% for center in finance.cost_centers %}
+            <option value="{{ center.id }}" {% if record and record.cost_center_id == center.id %}selected{% endif %}>{{ center.code }} · {{ center.name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+{% endmacro %}
+
+{% macro budget_fields(line=none) %}
+<div class="event-finance-form-grid">
+    {{ main_fields(line) }}
+    <label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" value="{{ text_value(line, 'quantity') if line else '1' }}" required></label>
+    <label>Unit cost (PHP)<input name="unit_cost" type="number" min="0" step="0.01" value="{{ text_value(line, 'unit_cost') }}" required></label>
+    <label>Needed on<input name="needed_on" type="date" value="{{ text_value(line, 'needed_on') }}"></label>
+</div>
+{% endmacro %}
+
+{% macro budget_post(action, label, note_label=none, require_note=false) %}
+<form method="post" action="{{ url_for('event_expense.change_budget', event_id=event.id, action=action) }}" class="event-finance-action">
+    {{ ui.csrf() }}
+    {% if note_label %}<label>{{ note_label }}<input name="note" maxlength="1000" {% if require_note %}required{% endif %}></label>{% endif %}
+    <button class="btn {{ 'btn-primary' if action in ('submit', 'approve') else 'btn-secondary' }}">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro expense_fields(item=none) %}
+{% set single_amount = item and item.quantity == 1 %}
+<div class="event-finance-form-grid">
+    {{ main_fields(item) }}
+    <label>Expense date<input name="incurred_on" type="date" value="{{ text_value(item, 'incurred_on') if item else today.isoformat() }}" required></label>
+    <label>Gross amount (PHP)<input name="amount" type="number" min="0.01" step="0.01" value="{{ text_value(item, 'amount') if single_amount else '' }}"></label>
+    <label>Quantity (optional)<input name="quantity" type="number" min="0.001" step="0.001" value="{{ text_value(item, 'quantity') if not single_amount else '' }}"></label>
+    <label>Unit cost (PHP, optional)<input name="unit_cost" type="number" min="0" step="0.01" value="{{ text_value(item, 'unit_cost') if not single_amount else '' }}"></label>
+    <label>Vendor<input name="vendor" maxlength="180" value="{{ text_value(item, 'vendor') }}"></label>
+    <label>Invoice or voucher reference<input name="reference" maxlength="120" value="{{ text_value(item, 'reference') }}"></label>
+    <label>Deposit already paid (PHP)<input name="deposit_paid" type="number" min="0" step="0.01" value="{{ text_value(item, 'deposit_paid') }}"></label>
+    <label>Deposit reference<input name="deposit_reference" maxlength="120" value="{{ text_value(item, 'deposit_reference') }}"></label>
+</div>
+<details class="event-finance-form-extra" {% if item and (item.budget_line_id or item.source_type != 'Manual') %}open{% endif %}>
+    <summary>Budget and purchasing links</summary>
+    <div class="event-finance-form-grid">
+        {{ options('Expense source', 'source_type', finance.source_types, item.source_type if item else 'Manual') }}
+        <label>Budget line<select name="budget_line_id">
+            <option value="">No linked budget line</option>
+            {% if finance.approved_budget %}{% for line in finance.approved_budget.lines %}
+                <option value="{{ line.id }}" {% if item and item.budget_line_id == line.id %}selected{% endif %}>{{ line.phase }} · {{ line.description }}</option>
+            {% endfor %}{% endif %}
+        </select></label>
+        <label>Purchase order<select name="purchase_order_id">
+            <option value="">No purchase order</option>
+            {% for order in finance.purchase_orders %}
+                <option value="{{ order.id }}" {% if item and item.purchase_order_id == order.id %}selected{% endif %}>{{ order.reference }} · {{ order.supplier }}</option>
+            {% endfor %}
+        </select></label>
+        <label>Admin inventory line<select name="inventory_line_id">
+            <option value="">No inventory line</option>
+            {% for line in finance.inventory_lines %}
+                <option value="{{ line.id }}" {% if item and item.inventory_line_id == line.id %}selected{% endif %}>{{ line.description }}</option>
+            {% endfor %}
+        </select></label>
+    </div>
+</details>
+{% endmacro %}
+
+{% macro ledger_post(item, action, label, note_label=none, require_note=false) %}
+<form method="post" action="{{ url_for('event_expense.change_expense', event_id=event.id, expense_id=item.id, action=action) }}" class="event-finance-action">
+    {{ ui.csrf() }}
+    {% if action == 'pay' %}
+        <label>Payment reference<input name="payment_reference" maxlength="120" value="{{ item.deposit_reference if not item.unpaid_balance else '' }}" required></label>
+        <label>Paid on<input type="date" name="paid_on" max="{{ today.isoformat() }}" value="{{ today.isoformat() }}" required></label>
+    {% endif %}
+    {% if note_label %}<label>{{ note_label }}<input name="note" maxlength="1000" {% if require_note %}required{% endif %}></label>{% endif %}
+    <button class="btn {{ 'btn-primary' if action in ('submit', 'verify', 'pay') else 'btn-secondary' }}">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% block finance_content %}
+{% include "event_expense_totals.html" %}
+<section class="panel" aria-labelledby="event-finance-phases">
+    <h2 id="event-finance-phases">Spend by phase</h2>
+    <div class="table-scroll">
+        <table class="event-finance-table">
+            <thead><tr><th scope="col">Phase</th><th scope="col">Proposed</th><th scope="col">Approved</th><th scope="col">Committed</th><th scope="col">Actual</th><th scope="col">Variance</th></tr></thead>
+            <tbody>{% for phase, values in finance.phase_totals.items() %}
+            <tr><th scope="row">{{ phase }}</th><td>{{ money(values.get('proposed')) }}</td><td>{{ money(values.get('approved')) }}</td>
+                <td>{{ money(values.get('committed')) }}</td><td>{{ money(values.get('actual')) }}</td><td>{{ money(values.get('variance')) }}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+    </div>
+    <p class="event-form-note">Amounts are in PHP. Actual includes verified expenses. Recording a payment does not add the expense again.</p>
+</section>
+
+<section class="panel event-finance-section" id="event-budget-versions">
+    {% set latest = finance.budget_versions[0] if finance.budget_versions else none %}
+    <div class="panel-heading">
+        <h2>Budget versions</h2>
+        {% if finance.permissions.budget_edit and not latest %}{{ budget_post('new_version', 'Create budget draft') }}{% endif %}
+    </div>
+    {% if finance.permissions.budget_edit and latest and latest.status not in ('Draft','Submitted') %}
+        <details class="event-finance-form-extra"><summary>Start revised budget</summary>
+            {{ budget_post('new_version', 'Start revised budget', 'Reason for revision', true) }}
+        </details>
+    {% endif %}
+    {% for version in finance.budget_versions %}
+        {% set editable = finance.permissions.budget_edit and version == finance.budget_draft %}
+        <details class="event-finance-record" {% if version == latest or version == finance.approved_budget %}open{% endif %}>
+            <summary>
+                <span>Budget version {{ version.number }}</span>
+                <span class="event-badge">{{ version.status }}</span>
+                <strong>₱{{ money(version.total) }}</strong>
+            </summary>
+            {% if version.change_reason %}<p class="event-form-note">Revision reason {{ version.change_reason }}</p>{% endif %}
+            {% if version.review_note %}<p class="event-form-note">Review note {{ version.review_note }}</p>{% endif %}
+            {% if version.lines %}
+            <div class="table-scroll"><table class="event-finance-table">
+                <thead><tr><th scope="col">Phase and category</th><th scope="col">Description</th><th scope="col">Quantity</th><th scope="col">Unit cost</th><th scope="col">Amount</th>{% if editable %}<th scope="col">Actions</th>{% endif %}</tr></thead>
+                <tbody>{% for line in version.lines %}
+                <tr>
+                    <td>{{ line.phase }}<br><small>{{ line.category }}</small></td>
+                    <td>{{ line.description }}{% if line.cost_center %}<br><small>{{ line.cost_center.code }}</small>{% endif %}</td>
+                    <td>{{ line.quantity }}</td><td>{{ money(line.unit_cost) }}</td><td>{{ money(line.amount) }}</td>
+                    {% if editable %}
+                    <td>
+                        <details><summary>Edit line</summary>
+                            <form method="post" action="{{ url_for('event_expense.budget_line', event_id=event.id, line_id=line.id) }}">
+                                {{ ui.csrf() }}{{ budget_fields(line) }}<button class="btn btn-secondary">Save line</button>
+                            </form>
+                            <form method="post" action="{{ url_for('event_expense.remove_line', event_id=event.id, line_id=line.id) }}">
+                                {{ ui.csrf() }}<button class="btn btn-secondary">Remove line</button>
+                            </form>
+                        </details>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}</tbody>
+            </table></div>
+            {% else %}
+                <p class="event-form-note">No budget lines in this version.</p>
+            {% endif %}
+            {% if editable %}
+                <details class="event-finance-form-extra"><summary>Add budget line</summary>
+                    <form method="post" action="{{ url_for('event_expense.budget_line', event_id=event.id) }}">
+                        {{ ui.csrf() }}{{ budget_fields() }}
+                        <div class="form-actions"><button class="btn btn-primary">Add budget line</button></div>
+                    </form>
+                </details>
+            {% endif %}
+            <div class="event-finance-actions">
+                {% if editable and version.lines %}{{ budget_post('submit', 'Submit budget') }}{% endif %}
+                {% if finance.permissions.edit and version == latest and version.status in ('Draft','Returned','Submitted') %}
+                    <details><summary>Withdraw budget</summary>{{ budget_post('withdraw', 'Withdraw budget', 'Reason for withdrawal', true) }}</details>
+                {% endif %}
+                {% if finance.permissions.review and version.status == 'Submitted' and event.status != 'Cancelled' and current_user.id not in (version.creator_id, version.submitted_by_id) %}
+                    {{ budget_post('approve', 'Approve budget', 'Review note (required when below existing spending)') }}
+                    <details><summary>Return budget</summary>{{ budget_post('return', 'Return budget', 'Reason for return', true) }}</details>
+                {% endif %}
+            </div>
+        </details>
+    {% else %}
+        <p class="event-form-note">No itemized budget versions.</p>
+    {% endfor %}
+</section>
+
+<section class="panel event-finance-section" id="event-expense-ledger">
+    <div class="panel-heading"><h2>Expense ledger</h2></div>
+    {% if finance.permissions.expense_edit %}
+    <details class="event-finance-form-extra"><summary>Add expense</summary>
+        <form method="post" action="{{ url_for('event_expense.ledger_entry', event_id=event.id) }}">
+            {{ ui.csrf() }}{{ expense_fields() }}
+            <p class="event-form-note">Enter a gross amount, or quantity and unit cost. Record any deposit separately.</p>
+            <div class="form-actions"><button class="btn btn-primary">Save expense draft</button></div>
+        </form>
+    </details>
+    {% endif %}
+    {% for item in finance.expenses %}
+        {% set editable = finance.permissions.expense_edit and item.status in ('Draft','Committed','Returned') %}
+        <details class="event-finance-record" id="event-expense-{{ item.id }}">
+            <summary>
+                <span>{{ item.description }}<small>{{ item.phase }} · {{ item.category }}</small></span>
+                <span class="event-badge">{{ item.status }}</span>
+                <strong>₱{{ money(item.amount) }}</strong>
+            </summary>
+            <dl class="event-finance-facts">
+                <dt>Expense date</dt><dd>{{ item.incurred_on or '—' }}</dd>
+                <dt>Source</dt><dd>{{ item.source_type or 'Manual' }}</dd>
+                <dt>Cost center</dt><dd>{{ item.cost_center.code if item.cost_center else '—' }}</dd>
+                <dt>Vendor</dt><dd>{{ item.vendor or '—' }}</dd>
+                <dt>Invoice or voucher</dt><dd>{{ item.reference or '—' }}</dd>
+                <dt>Deposit paid</dt><dd>₱{{ money(item.deposit_paid) }}</dd>
+                <dt>Unpaid balance</dt><dd>₱{{ money(item.unpaid_balance) }}</dd>
+                {% if item.variance_reason %}<dt>Variance reason</dt><dd>{{ item.variance_reason }}</dd>{% endif %}
+                {% if item.review_note %}<dt>Review note</dt><dd>{{ item.review_note }}</dd>{% endif %}
+                {% if item.deposit_reference %}<dt>Deposit reference</dt><dd>{{ item.deposit_reference }}</dd>{% endif %}
+                {% if item.payment_reference %}<dt>Payment reference</dt><dd>{{ item.payment_reference }}{% if item.paid_on %} · {{ item.paid_on }}{% endif %}</dd>{% endif %}
+            </dl>
+            {% if editable %}
+            <details class="event-finance-form-extra"><summary>Edit expense</summary>
+                <form method="post" action="{{ url_for('event_expense.ledger_entry', event_id=event.id, expense_id=item.id) }}">
+                    {{ ui.csrf() }}{{ expense_fields(item) }}
+                    <div class="form-actions"><button class="btn btn-primary">Save changes</button></div>
+                </form>
+            </details>
+            {% endif %}
+            <div class="event-finance-actions">
+                {% if finance.permissions.commit and item.status in ('Draft','Returned') and not item.committed_amount %}
+                    {{ ledger_post(item, 'commit', 'Record commitment', 'Variance reason (required if over the approved budget)') }}
+                {% endif %}
+                {% if finance.permissions.expense_edit and item.status in ('Draft','Committed','Returned') %}
+                    {{ ledger_post(item, 'submit', 'Submit for verification') }}
+                {% endif %}
+                {% if finance.permissions.review and item.status == 'Submitted' and current_user.id not in (item.creator_id, item.submitted_by_id) %}
+                    {{ ledger_post(item, 'verify', 'Verify expense', 'Variance reason (required if over budget or commitment)') }}
+                    <details><summary>Return expense</summary>{{ ledger_post(item, 'reject', 'Return expense', 'Reason for return', true) }}</details>
+                {% endif %}
+                {% if finance.permissions.pay and item.status == 'Verified' and current_user.id not in (item.creator_id, item.submitted_by_id) %}
+                    <details><summary>Record payment</summary>{{ ledger_post(item, 'pay', 'Record payment') }}</details>
+                {% endif %}
+                {% if finance.permissions.expense_edit and item.status not in ('Paid','Voided') and not item.deposit_paid and (item.status == 'Draft' or (finance.permissions.review and current_user.id not in (item.creator_id, item.submitted_by_id))) %}
+                    <details><summary>Void expense</summary>{{ ledger_post(item, 'void', 'Void expense', 'Reason for voiding', true) }}</details>
+                {% endif %}
+            </div>
+            <div class="event-finance-receipts">
+                <h3>Receipts</h3>
+                {% if item.receipts %}<ul>{% for receipt in item.receipts %}
+                    <li><a href="{{ url_for('event_expense.download_receipt', event_id=event.id, receipt_id=receipt.id) }}">{{ receipt.original_filename }}</a></li>
+                {% endfor %}</ul>{% endif %}
+                {% if editable %}
+                <form method="post" enctype="multipart/form-data" action="{{ url_for('event_expense.upload_receipt', event_id=event.id, expense_id=item.id) }}">
+                    {{ ui.csrf() }}
+                    <label>Attach PDF, PNG, or JPEG<input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required></label>
+                    <button class="btn btn-secondary">Upload receipt</button>
+                </form>
+                {% elif not item.receipts %}<p>No receipts attached.</p>{% endif %}
+            </div>
+        </details>
+    {% else %}
+        <p class="event-form-note">No expenses recorded.</p>
+    {% endfor %}
+</section>
+{% endblock %}

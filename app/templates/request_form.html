@@ -3,6 +3,7 @@
 
 {% block title %}New {{ request_type|title }} Request{% endblock %}
 
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
 <div class="page-heading">
     <div>
@@ -107,7 +108,7 @@
             <label>Supply item<select name="inventory_item_id" required>
                 <option value="">Choose an item</option>
                 {% for item in available_items %}
-                <option value="{{ item.id }}" data-available="{{ item.available_quantity }}" {% if selected == item.id|string %}selected{% endif %}>{{ item.name }}{% if item.sku %} ({{ item.sku }}){% endif %} · {{ item.available_quantity }} {{ item.unit }} available</option>
+                <option value="{{ item.id }}" data-available="{{ item.available_quantity }}" {% if selected == item.id|string %}selected{% endif %}>{{ item.name }}{% if item.sku %} ({{ item.sku }}){% endif %} · {{ item.available_quantity }} {{ item.unit or 'pcs' }} available</option>
                 {% endfor %}
             </select></label>
             <label>Quantity<input type="number" name="quantity" min="1" value="{{ quantity }}" required></label>
@@ -127,6 +128,7 @@
         {% endif %}
     {% endif %}
 
+    {{ custom.inputs(custom_definitions('requests'), use_submitted=true) }}
     <div class="form-actions">
         <button type="submit" class="btn btn-primary" {% if request_type == 'vehicle' or (request_type == 'supplies' and not available_items) %}disabled{% endif %}>
             Submit Request

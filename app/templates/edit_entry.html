@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% from "list_controls.html" import csrf %}
+{% from "inventory_unit_controls.html" import select_unit %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
+{% set fields = custom_table('inventory' if supply else 'vehicles', [entry]) %}
 <h1>Edit {{ 'supply' if supply else 'vehicle' }}</h1>
 <section class="panel form-panel">
     <form method="post">{{ csrf() }}<input type="hidden" name="version" value="{{ version }}">
@@ -9,8 +12,8 @@
         </label>
         <label>SKU<input name="sku" value="{{ entry.sku or '' }}">
         </label>
-        <label>Unit<input name="unit" value="{{ entry.unit }}" required>
-        </label>
+        {{ select_unit(units, entry.unit or 'pcs') }}
+        <label>Additional details<textarea name="additional_details" maxlength="1000" rows="3">{{ entry.additional_details or '' }}</textarea></label>
         <label>Unit cost<input type="number" min="0" step=".01" name="unit_cost" value="{{ entry.unit_cost or 0 }}" required>
         </label>
         <label>Reorder level<input type="number" min="0" name="reorder_level" value="{{ entry.reorder_level }}" required>
@@ -24,6 +27,7 @@
         </label>
         {% endfor %}
         {% endif %}
+        {{ custom.inputs(fields.all_columns, fields['values'].get(entry.id|string), use_submitted=true) }}
         <label>Status<select name="active">
                 <option value="1">Active</option>
                 <option value="0" {% if not entry.is_active %}selected{% endif %}>Unavailable</option>

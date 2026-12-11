@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from app.models import utcnow
 from extensions import db
 
@@ -57,3 +59,68 @@ class FleetIncident(db.Model):
     resolved_at = db.Column(db.DateTime(timezone=True))
     resolution = db.Column(db.String(500))
     request = db.relationship("ServiceRequest")
+
+
+class VehicleCloseout(db.Model):
+    __tablename__ = "vehicle_closeouts"
+
+    request_id = db.Column(db.Integer, db.ForeignKey("requests.id"), primary_key=True)
+    return_handover_id = db.Column(
+        db.Integer, db.ForeignKey("request_handovers.id"), nullable=False, unique=True
+    )
+    notes = db.Column(db.String(1000))
+    maintenance_required = db.Column(db.Boolean, nullable=False, server_default=db.false())
+    request = db.relationship("ServiceRequest", backref=db.backref("vehicle_closeout", uselist=False))
+    return_handover = db.relationship("Handover")
+
+    @property
+    def expense_total(self):
+        return sum((entry.amount for entry in self.expenses), Decimal(0))
+
+    @property
+    def estimated_total(self):
+        return sum((entry.estimate for entry in self.issues if entry.estimate is not None), Decimal(0))
+
+
+class VehicleReturnExpense(db.Model):
+    __tablename__ = "vehicle_return_expenses"
+    __table_args__ = (db.CheckConstraint("amount >= 0", name="vehicle_return_expense_nonnegative"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    closeout_id = db.Column(db.Integer, db.ForeignKey("vehicle_closeouts.request_id"), nullable=False, index=True)
+    category = db.Column(db.String(24), nullable=False)
+    description = db.Column(db.String(250), nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
+    closeout = db.relationship("VehicleCloseout", backref=db.backref("expenses", order_by="VehicleReturnExpense.id"))
+
+
+class VehicleReturnIssue(db.Model):
+    __tablename__ = "vehicle_return_issues"
+    __table_args__ = (db.CheckConstraint("estimate IS NULL OR estimate >= 0", name="vehicle_return_issue_nonnegative"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    closeout_id = db.Column(db.Integer, db.ForeignKey("vehicle_closeouts.request_id"), nullable=False, index=True)
+    kind = db.Column(db.String(24), nullable=False)
+    description = db.Column(db.String(500), nullable=False)
+    estimate = db.Column(db.Numeric(12, 2))
+    closeout = db.relationship("VehicleCloseout", backref=db.backref("issues", order_by="VehicleReturnIssue.id"))
+
+
+class VehicleMaintenanceHold(db.Model):
+    __tablename__ = "vehicle_maintenance_holds"
+    __table_args__ = (
+        db.Index(
+            "uq_fleet_open_maintenance_hold", "vehicle_id", unique=True,
+            sqlite_where=db.text("cleared_at IS NULL"), postgresql_where=db.text("cleared_at IS NULL"),
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    vehicle_id = db.Column(db.Integer, db.ForeignKey("vehicles.id"), nullable=False, index=True)
+    closeout_id = db.Column(db.Integer, db.ForeignKey("vehicle_closeouts.request_id"), nullable=False, unique=True)
+    opened_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    cleared_at = db.Column(db.DateTime(timezone=True))
+    cleared_by_id = db.Column(db.Integer, db.ForeignKey("users.id"))
+    cleared_reason = db.Column(db.String(500))
+    closeout = db.relationship("VehicleCloseout", backref=db.backref("hold", uselist=False))
+    cleared_by = db.relationship("User")

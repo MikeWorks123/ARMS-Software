@@ -1,15 +1,21 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
-from app.fleet_models import DriverDispatch, FleetDriver, FleetIncident, FleetServiceRecord
+from app.fleet_models import (
+    DriverDispatch, FleetDriver, FleetIncident, FleetServiceRecord, VehicleCloseout,
+    VehicleMaintenanceHold, VehicleReturnExpense, VehicleReturnIssue,
+)
 from app.models import Handover, ServiceRequest, Vehicle, VehicleRequest, utcnow
 from app.requests.validation import positive_integer, text_field
 from app.services.access import require
+from app.services.fleet_dashboard import MANILA
 from app.services.events import notify, record
+from app.services.custom_fields import filter_records, form_values, save_values
 from app.services.listing import paginate
 from app.services.vehicle_service import BOOKED_STATUSES, select_vehicle
 from extensions import db
@@ -17,7 +23,185 @@ from extensions import db
 fleet = Blueprint("fleet", __name__)
 
 SERVICE_CATEGORIES = ("Oil and filters", "Tires", "Brakes", "Inspection", "Registration", "Other")
+EXPENSE_CATEGORIES = ("Fuel", "Toll", "Parking", "Other")
+RETURN_ISSUE_KINDS = ("Damage", "Service", "Other")
+
+
 INCIDENT_CATEGORIES = ("Damage", "Breakdown", "Collision", "Safety concern", "Other")
+
+
+def _as_utc(value):
+    return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def manila_time(value):
+    return _as_utc(value).astimezone(MANILA).strftime("%d %b %Y %H:%M:%S PHT")
+
+
+def manila_input(value=None):
+    local = _as_utc(value or utcnow()).astimezone(MANILA)
+    return local.replace(tzinfo=None).isoformat(timespec="seconds")
+
+
+def fleet_schedule_time(value):
+    local = value.astimezone(MANILA) if value.tzinfo else value
+    return local.strftime("%d %b %Y %H:%M PHT")
+
+
+def fleet_trip_status(item):
+    trip = item.vehicle_details
+    if trip and item.status == "Approved" and trip.vehicle_id:
+        dispatch = item.driver_dispatch
+        if not trip.driver_required or (dispatch and dispatch.driver.is_active):
+            return "Dispatched"
+    return item.status
+
+
+def _current_dispatch_statuses():
+    now = datetime.now(MANILA)
+    if db.engine.dialect.name == "sqlite":
+        now = now.replace(tzinfo=None)
+    active = (
+        ServiceRequest.query.join(ServiceRequest.vehicle_details)
+        .options(
+            joinedload(ServiceRequest.vehicle_details),
+            joinedload(ServiceRequest.driver_dispatch).joinedload(DriverDispatch.driver),
+        )
+        .filter(or_(
+            ServiceRequest.status == "In Progress",
+            and_(
+                ServiceRequest.status == "Approved",
+                VehicleRequest.departure_at <= now,
+                VehicleRequest.return_at > now,
+            ),
+        ))
+    )
+    vehicles, drivers = {}, {}
+    for item in active:
+        status = fleet_trip_status(item)
+        if status not in ("Dispatched", "In Progress"):
+            continue
+        vehicle_id = item.vehicle_details.vehicle_id
+        if vehicle_id and vehicles.get(vehicle_id) != "In Progress":
+            vehicles[vehicle_id] = status
+        dispatch = item.driver_dispatch
+        if dispatch and drivers.get(dispatch.driver_id) != "In Progress":
+            drivers[dispatch.driver_id] = status
+    return vehicles, drivers
+
+
+def fleet_maintenance_hold(vehicle_id):
+    if vehicle_id is None:
+        return None
+    return VehicleMaintenanceHold.query.filter_by(vehicle_id=vehicle_id, cleared_at=None).first()
+
+
+def _return_timestamp(value, checkout):
+    try:
+        instant = datetime.fromisoformat(value or "")
+    except ValueError:
+        raise ValueError("Enter the actual return date and time.") from None
+    if instant.tzinfo is not None:
+        raise ValueError("Enter the actual return date and time in Manila time.")
+    try:
+        returned_at = instant.replace(tzinfo=MANILA).astimezone(timezone.utc)
+    except (OverflowError, ValueError):
+        raise ValueError("Enter a valid actual return date and time.") from None
+    if returned_at > utcnow():
+        raise ValueError("Actual return cannot be in the future.")
+    if returned_at < _as_utc(checkout.occurred_at):
+        raise ValueError("Actual return cannot be before checkout.")
+    return returned_at
+
+
+def _closeout_rows(form, names, label):
+    columns = [form.getlist(name) for name in names]
+    count = len(columns[0])
+    if count > 40 or any(len(column) != count for column in columns):
+        raise ValueError(f"Submit up to 40 complete {label} rows.")
+    for raw in zip(*columns, strict=True):
+        values = tuple(value.strip() for value in raw)
+        if any(values):
+            yield values
+
+
+def record_vehicle_closeout(item, form):
+    from app.portal import amount
+
+    trip = item.vehicle_details
+    if not trip or item.status != "In Progress":
+        raise ValueError("Only a checked-out trip can be closed.")
+    checkout = next((entry for entry in reversed(item.handovers) if entry.kind == "Checkout"), None)
+    if checkout is None:
+        raise ValueError("The trip needs a recorded checkout before it can be closed.")
+
+    returned_at = _return_timestamp(form.get("returned_at"), checkout)
+    mileage = parse_mileage(form.get("mileage"))
+    if checkout.mileage is not None and mileage < checkout.mileage:
+        raise ValueError("Return mileage must be at least the checkout mileage.")
+    condition = text_field(form.get("condition"), "the vehicle condition", 500)
+    notes = text_field(form.get("notes"), "closeout notes", 1000, required=False)
+    maintenance_required = form.get("maintenance_required") == "1"
+
+    expenses = []
+    for category, description, value in _closeout_rows(
+        form, ("expense_category", "expense_description", "expense_amount"), "expense"
+    ):
+        if category not in EXPENSE_CATEGORIES or not value:
+            raise ValueError("Choose a category and enter an amount for each expense.")
+        expenses.append(VehicleReturnExpense(
+            category=category, description=text_field(description, "an expense description", 250),
+            amount=amount(value),
+        ))
+    issues = []
+    for kind, description, estimate in _closeout_rows(
+        form, ("issue_kind", "issue_description", "issue_estimate"), "damage or service"
+    ):
+        if kind not in RETURN_ISSUE_KINDS:
+            raise ValueError("Choose a type for each damage or service issue.")
+        issues.append(VehicleReturnIssue(
+            kind=kind, description=text_field(description, "an issue description", 500),
+            estimate=amount(estimate) if estimate else None,
+        ))
+
+    if issues and not maintenance_required:
+        raise ValueError("Select Maintenance required when recording damage or service items.")
+    vehicle = db.session.get(Vehicle, trip.vehicle_id, with_for_update=True) if trip.vehicle_id else None
+    if maintenance_required and not vehicle:
+        raise ValueError("A maintenance hold requires a vehicle linked to the trip.")
+
+    event = Handover(
+        request_id=item.id, actor_id=current_user.id, kind="Return", person=checkout.person,
+        mileage=mileage, occurred_at=returned_at, condition=condition,
+    )
+    closeout = VehicleCloseout(
+        request_id=item.id, return_handover=event, notes=notes or None,
+        maintenance_required=maintenance_required, expenses=expenses, issues=issues,
+    )
+    if maintenance_required and not fleet_maintenance_hold(vehicle.id):
+        closeout.hold = VehicleMaintenanceHold(vehicle_id=vehicle.id)
+        booked_until = datetime.now(MANILA)
+        if db.engine.dialect.name == "sqlite":
+            booked_until = booked_until.replace(tzinfo=None)
+        affected = ServiceRequest.query.join(ServiceRequest.vehicle_details).filter(
+            ServiceRequest.id != item.id,
+            VehicleRequest.vehicle_id == vehicle.id,
+            VehicleRequest.return_at >= booked_until,
+            ServiceRequest.status.in_(BOOKED_STATUSES),
+        )
+        for booking in affected:
+            notify(
+                booking.requester_id, booking.id,
+                f"{booking.reference_no}: {vehicle.plate_number} is under maintenance and cannot be checked out.",
+            )
+        record("VEHICLE_MAINTENANCE_HOLD", f"Opened maintenance hold for {vehicle.plate_number}.", item.id)
+    db.session.add(closeout)
+    item.status = "Completed"
+    record(
+        "VEHICLE_CLOSEOUT", f"Returned at {manila_time(returned_at)}, odometer {mileage:,} km."
+        f" Recorded {len(expenses)} expenses and {len(issues)} damage or service items.", item.id,
+    )
+    notify(item.requester_id, item.id, f"{item.reference_no}: vehicle returned and trip closed.")
 
 
 def driver_conflicts(request_id, start, end):
@@ -84,21 +268,17 @@ def current_mileage(vehicle_id):
     return max(readings, default=None)
 
 
-def verify_dispatch_handover(item, action, mileage, person):
+def verify_dispatch_checkout(item, mileage, person):
     trip = item.vehicle_details
-    if action == "checkout":
-        # The existing checkout path already holds a vehicle lock.
-        prior_mileage = current_mileage(trip.vehicle_id)
-        if prior_mileage is not None and mileage < prior_mileage:
-            raise ValueError(f"Checkout mileage cannot be below the last recorded {prior_mileage:,} km.")
+    # Checkout holds the vehicle lock before reading the recorded odometer.
+    prior_mileage = current_mileage(trip.vehicle_id)
+    if prior_mileage is not None and mileage < prior_mileage:
+        raise ValueError(f"Checkout mileage cannot be below the last recorded {prior_mileage:,} km.")
     dispatch = item.driver_dispatch
     if not dispatch:
-        if action == "checkout" and trip.driver_required:
+        if trip.driver_required:
             raise ValueError("Assign an available driver before recording checkout.")
         return text_field(person, "the driver", 150)
-    if action == "return":
-        checkout = next((entry for entry in item.handovers if entry.kind == "Checkout"), None)
-        return checkout.person if checkout else dispatch.driver.name
     driver = validate_driver_slot(dispatch.driver_id, item, trip.departure_at, trip.return_at)
     checked_out = (
         DriverDispatch.query.join(ServiceRequest, ServiceRequest.id == DriverDispatch.request_id)
@@ -148,8 +328,8 @@ def overview():
     )
     if request.args.get("dispatch") == "unassigned":
         query = query.filter(VehicleRequest.driver_required.is_(True), ~ServiceRequest.driver_dispatch.has())
-    trips = paginate(query.order_by(VehicleRequest.departure_at, ServiceRequest.id))
-    drivers = FleetDriver.query.order_by(FleetDriver.name, FleetDriver.employee_no).all()
+    trips = paginate(filter_records('requests', query).order_by(VehicleRequest.departure_at, ServiceRequest.id))
+    drivers = filter_records('fleet_drivers', FleetDriver.query).order_by(FleetDriver.name, FleetDriver.employee_no).all()
     vehicles = Vehicle.query.order_by(Vehicle.plate_number).all()
     records = FleetServiceRecord.query.order_by(FleetServiceRecord.service_date.desc(), FleetServiceRecord.id.desc()).all()
     records_by_vehicle = {}
@@ -170,7 +350,10 @@ def add_driver():
     try:
         name = text_field(request.form.get("name"), "the driver's name", 150)
         employee_no = text_field(request.form.get("employee_no", "").upper(), "an employee number", 50)
-        db.session.add(FleetDriver(name=name, employee_no=employee_no))
+        driver = FleetDriver(name=name, employee_no=employee_no)
+        db.session.add(driver)
+        db.session.flush()
+        save_values('fleet_drivers', driver, form_values('fleet_drivers', request.form))
         record("FLEET_DRIVER_ADDED", f"{name} ({employee_no})")
         db.session.commit()
         flash("Driver added.", "success")
@@ -305,6 +488,31 @@ def report_incident(vehicle):
     record("FLEET_INCIDENT_LOGGED", f"{vehicle.plate_number}: {category} · {summary}.", item.id if item else None)
 
 
+@fleet.post("/fleet/vehicles/<int:key>/maintenance-hold/clear")
+@login_required
+def clear_maintenance_hold(key):
+    require("admin")
+    vehicle = db.get_or_404(Vehicle, key, with_for_update=True)
+    hold = fleet_maintenance_hold(vehicle.id)
+    if hold is None:
+        flash("This vehicle has no open maintenance hold.", "error")
+        return redirect(url_for("fleet.vehicle_history", key=key), code=303)
+    try:
+        reason = text_field(request.form.get("reason"), "the maintenance clearance reason", 500)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("fleet.vehicle_history", key=key), code=303)
+    hold.cleared_at = utcnow()
+    hold.cleared_by_id = current_user.id
+    hold.cleared_reason = reason
+    record(
+        "VEHICLE_MAINTENANCE_CLEARED", f"{vehicle.plate_number}: {reason}", hold.closeout_id,
+    )
+    db.session.commit()
+    flash("Maintenance hold cleared.", "success")
+    return redirect(url_for("fleet.vehicle_history", key=key), code=303)
+
+
 @fleet.route("/fleet/vehicles/<int:key>", methods=["GET", "POST"])
 @login_required
 def vehicle_history(key):
@@ -353,6 +561,7 @@ def vehicle_history(key):
         trip = candidate
     return render_template(
         "fleet_vehicle_history.html", vehicle=vehicle, records=records, incidents=incidents,
+        maintenance_hold=fleet_maintenance_hold(key),
         due=service_due(records, mileage), mileage=mileage, service_categories=SERVICE_CATEGORIES,
         incident_categories=INCIDENT_CATEGORIES, trip=trip, today=date.today().isoformat(),
     )
@@ -360,4 +569,49 @@ def vehicle_history(key):
 
 @fleet.app_context_processor
 def fleet_template_helpers():
-    return {"available_fleet_drivers": available_drivers}
+    active_holds = None
+    occupancy = None
+
+    def displayed_hold(vehicle_id):
+        nonlocal active_holds
+        if active_holds is None:
+            active_holds = {
+                hold.vehicle_id: hold
+                for hold in VehicleMaintenanceHold.query.filter_by(cleared_at=None)
+            }
+        return active_holds.get(vehicle_id)
+
+    def current_statuses():
+        nonlocal occupancy
+        if occupancy is None:
+            occupancy = _current_dispatch_statuses()
+        return occupancy
+
+    def vehicle_status(vehicle):
+        if displayed_hold(vehicle.id):
+            return "Under Maintenance"
+        status = current_statuses()[0].get(vehicle.id)
+        if status == "In Progress" or (vehicle.is_active and status):
+            return status
+        return "In service" if vehicle.is_active else "Out of service"
+
+    def driver_status(driver):
+        status = current_statuses()[1].get(driver.id)
+        if status == "In Progress":
+            return status
+        if not driver.is_active:
+            return "Inactive"
+        return status or "Available"
+
+    return {
+        "available_fleet_drivers": available_drivers,
+        "fleet_vehicle_status": vehicle_status,
+        "fleet_driver_status": driver_status,
+        "fleet_maintenance_hold": displayed_hold,
+        "fleet_schedule_time": fleet_schedule_time,
+        "fleet_trip_status": fleet_trip_status,
+        "manila_time": manila_time,
+        "manila_input": manila_input,
+        "vehicle_expense_categories": EXPENSE_CATEGORIES,
+        "vehicle_return_issue_kinds": RETURN_ISSUE_KINDS,
+    }

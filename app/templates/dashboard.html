@@ -1,89 +1,120 @@
-
 {% extends "base.html" %}
+{% block title %}{{ 'Admin dashboard' if is_admin else 'Dashboard' }} | RequestHub{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">{% endblock %}
 
-{% block title %}Dashboard | RequestHub{% endblock %}
+{% macro dashboard_icon(name) %}
+    {% set glyphs = {'requests':'▤', 'approval':'◷', 'calendar':'▦', 'vehicle':'↶', 'stock':'◇', 'complete':'✓', 'venue':'⌖'} %}
+    <span class="dashboard-marker" aria-hidden="true">{{ glyphs[name] }}</span>
+{% endmacro %}
 
 {% block content %}
-<div class="page-heading">
-    <div>
-        <h1>Good day, {{ current_user.name }}!</h1>
-        <p>Here is an overview of your company requests.</p>
-    </div>
-    <div class="form-actions">
+<div class="dashboard">
+    <header class="dashboard-heading">
+        <div>
+            <h1>{{ 'Admin dashboard' if is_admin else 'Dashboard' }}</h1>
+            <p><time datetime="{{ today.isoformat() }}">{{ today.strftime('%A, %d %B %Y') }}</time></p>
+        </div>
         {% if allowed('supplies') or allowed('fleet') %}
         <a class="btn btn-secondary" href="{{ url_for('admin_analytics.dashboard') }}">Admin Analytics</a>
         {% endif %}
-        <a class="btn btn-primary" href="{{ url_for('desk.catalog') }}">+ New Request</a>
-    </div>
-</div>
+    </header>
 
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-icon blue">▤</div>
-        <span>Total Requests</span>
-        <h2>{{ total }}</h2>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon orange">◷</div>
-        <span>Pending Approval</span>
-        <h2>{{ pending }}</h2>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon green">✓</div>
-        <span>Approved</span>
-        <h2>{{ approved }}</h2>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon red">×</div>
-        <span>Rejected</span>
-        <h2>{{ rejected }}</h2>
-    </div>
-</div>
-
-<div class="panel">
-    <div class="panel-heading">
-        <div>
-            <h2>Recent Requests</h2>
-            <p>Monitor your latest submissions.</p>
-        </div>
-        <a href="{{ url_for('requests_bp.list_requests') }}">View all →</a>
+    <div class="dashboard-metrics" aria-label="RequestHub activity">
+        {% for metric in metrics %}
+        <a class="dashboard-card" href="{{ metric.url }}">
+            {{ dashboard_icon(metric.icon) }}
+            <strong>{{ '{:,}'.format(metric.count) }}</strong>
+            <span class="dashboard-muted">{{ metric.label }}</span>
+        </a>
+        {% endfor %}
     </div>
 
-    <div class="table-scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th>Reference</th>
-                    <th>Request</th>
-                    <th>Type</th>
-                    <th>Date Submitted</th>
-                    <th>Status</th>
-                    <th>Tracking</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in requests %}
-                <tr>
-                    <td><strong>{{ item.reference_no }}</strong></td>
-                    <td>{{ item.title }}</td>
-                    <td>{{ item.request_type|title }}</td>
-                    <td>{{ item.created_at.strftime('%d %b %Y') }}</td>
-                    <td>
-                        <span class="status {{ item.status|lower|replace(' ', '-') }}">
-                            {{ item.status }}
-                        </span>
-                    </td>
-                    <td>
-                        <a href="{{ url_for('requests_bp.track_request', request_id=item.id) }}">
-                            View details
-                        </a>
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6">No requests submitted yet.</td></tr>
+    <div class="dashboard-columns">
+        <section class="dashboard-panel" aria-labelledby="attention-heading">
+            <header class="dashboard-panel-header">
+                <h2 id="attention-heading">Needs attention</h2>
+                <a href="{{ url_for('portal.alerts') }}">View alerts</a>
+            </header>
+            {% if attention %}
+            <ul class="dashboard-rows">
+                {% for item in attention %}
+                <li>
+                    {{ dashboard_icon(item.icon) }}
+                    <div class="dashboard-row-main">
+                        <a href="{{ item.url }}">{{ item.title }}</a>
+                        <p>{{ item.detail }}</p>
+                    </div>
+                    <span class="dashboard-badge{% if item.badge == 'Overdue' %} dashboard-badge-urgent{% endif %}">{{ item.badge }}</span>
+                </li>
                 {% endfor %}
-            </tbody>
-        </table>
+            </ul>
+            {% else %}
+                <p class="dashboard-empty">No items need your attention.</p>
+            {% endif %}
+        </section>
+
+        <section class="dashboard-panel" aria-labelledby="upcoming-heading">
+            <header class="dashboard-panel-header">
+                <h2 id="upcoming-heading">Upcoming events</h2>
+                <a href="{{ url_for('events.index') }}">View tracker</a>
+            </header>
+            {% if upcoming %}
+            <ul class="dashboard-rows">
+                {% for event in upcoming %}
+                <li>
+                    <time class="dashboard-date" datetime="{{ event.date }}" aria-label="{{ event.when }}">
+                        <span>{{ event.day }}</span><small>{{ event.month }}</small>
+                    </time>
+                    <div class="dashboard-row-main">
+                        {% if event.url %}
+                            <a href="{{ event.url }}">{{ event.name }}</a>
+                        {% else %}
+                            <strong>{{ event.name }}</strong>
+                        {% endif %}
+                        <p>{{ event.venue }}</p>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+                <p class="dashboard-empty">No upcoming events to show.</p>
+            {% endif %}
+        </section>
     </div>
+
+    <section class="dashboard-panel" aria-labelledby="recent-heading">
+        <header class="dashboard-panel-header">
+            <h2 id="recent-heading">Recent requests</h2>
+            <a href="{{ url_for('requests_bp.list_requests') }}">View all</a>
+        </header>
+        {% if requests %}
+        <div class="table-scroll" role="region" aria-label="Recent requests" tabindex="0">
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Reference</th>
+                        <th scope="col">Request</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Date submitted</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in requests %}
+                    <tr>
+                        <th scope="row"><a href="{{ url_for('requests_bp.track_request', request_id=item.id) }}">{{ item.reference_no }}</a></th>
+                        <td>{{ item.title }}</td>
+                        <td>{{ item.request_type|title }}</td>
+                        <td>{{ item.created_at.strftime('%d %b %Y') if item.created_at else '—' }}</td>
+                        <td><span class="status {{ (item.status or '')|lower|replace(' ', '-') }}">{{ item.status or '—' }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="dashboard-empty">No requests submitted yet.</p>
+        {% endif %}
+    </section>
 </div>
 {% endblock %}

@@ -1,0 +1,193 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}{{ 'Edit venue' if venue else 'Register venue' }} | RequestHub{% endblock %}
+
+{% macro value(field, default='') -%}
+{%- if submitted is not none -%}
+    {{- submitted.get(field,'') -}}
+{%- elif venue -%}
+    {%- set stored = venue|attr(field) -%}{{- stored.strftime('%H:%M') if stored and field in ('opens_at','closes_at') else stored if stored is not none else '' -}}
+{%- elif suggestion and field in ('name','address','kind') -%}
+    {{- suggestion|attr(field) -}}
+{%- else -%}
+    {{- default -}}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro input(field, label, type='text', default='', rules='') %}
+<label>{{ label }}<input type="{{ type }}" name="{{ field }}" value="{{ value(field,default) }}" {{ rules|safe }}></label>
+{% endmacro %}
+
+{% macro note(field, label, rows=2, required=false) %}
+<label>{{ label }}<textarea name="{{ field }}" rows="{{ rows }}" maxlength="500" {% if required %}required{% endif %}>{{ value(field) }}</textarea></label>
+{% endmacro %}
+
+{% macro room_select(selected=none) %}
+<label>Room scope<select name="space_id">
+    <option value="">Entire venue</option>
+    {% for room in venue.spaces %}
+    <option value="{{ room.id }}" {% if room.id == selected %}selected{% endif %}>{{ room.name }}{{ ' (inactive)' if not room.active }}</option>
+    {% endfor %}
+</select></label>
+{% endmacro %}
+
+{% macro room_form(room=none) %}
+<form method="post" action="{{ url_for('venues.manage',venue_id=venue.id) }}">
+    {{ ui.csrf() }}<input type="hidden" name="action" value="room">
+    {% if room %}<input type="hidden" name="row_id" value="{{ room.id }}">{% endif %}
+    <div class="event-form-grid">
+        <label>Room name<input name="name" value="{{ room.name if room else '' }}" required maxlength="180"></label>
+        <label>Room capacity<input type="number" name="capacity" value="{{ room.capacity if room else '' }}" min="1" max="{{ venue.capacity }}" required></label>
+        <label class="event-form-wide">Seating layout<textarea name="layout" rows="2" maxlength="500">{{ (room.layout or '') if room else '' }}</textarea></label>
+    </div>
+    <label class="event-check"><input type="checkbox" name="active" {% if not room or room.active %}checked{% endif %}> Active room</label>
+    <div class="form-actions"><button class="btn btn-primary">{{ 'Save room' if room else 'Add room' }}</button></div>
+</form>
+{% endmacro %}
+
+{% macro resource_form(item=none) %}
+<form method="post" action="{{ url_for('venues.manage',venue_id=venue.id) }}">
+    {{ ui.csrf() }}<input type="hidden" name="action" value="resource">
+    {% if item %}<input type="hidden" name="row_id" value="{{ item.id }}">{% endif %}
+    <div class="event-form-grid">
+        <label>Item name<input name="name" value="{{ item.name if item else '' }}" required maxlength="180"></label>
+        {{ room_select(item.space_id if item else none) }}
+        <label>Provided quantity<input type="number" name="quantity" min="1" value="{{ item.quantity if item else '' }}" required></label>
+        <label>Unit<select name="unit">
+            {% set current_unit = item.unit if item else 'pcs' %}
+            {% if current_unit and current_unit not in units|map(attribute=0)|list %}
+            <option value="{{ current_unit }}" selected>{{ current_unit }} (current unit)</option>
+            {% endif %}
+            {% for code,label in units %}
+            <option value="{{ code }}" {% if code == current_unit %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select></label>
+        <label>Matching Admin Inventory item (optional)<select name="inventory_id">
+            <option value="">Venue item only</option>
+            {% for match in items if match.is_active or (item and item.inventory_id == match.id) %}
+            <option value="{{ match.id }}" {% if item and item.inventory_id == match.id %}selected{% endif %}>{{ match.name }}{% if match.sku %} ({{ match.sku }}){% endif %} — {{ match.unit or 'pcs' }}{{ ' (inactive)' if not match.is_active }}</option>
+            {% endfor %}
+        </select></label>
+        <label>Extra charge per unit (PHP)<input type="number" name="extra_fee" min="0" max="999999999999.99" step="0.01" value="{{ item.extra_fee if item else 0 }}"></label>
+    </div>
+    <div class="form-actions">
+        <label class="event-check"><input type="checkbox" name="included" {% if not item or item.included %}checked{% endif %}> Included with rental</label>
+        <label class="event-check"><input type="checkbox" name="requires_confirmation" {% if item and item.requires_confirmation %}checked{% endif %}> Requires confirmation</label>
+        <label class="event-check"><input type="checkbox" name="active" {% if not item or item.active %}checked{% endif %}> Active item</label>
+    </div>
+    <p class="event-form-note">A matching Admin Inventory item uses the same unit. Its confirmed venue quantity can offset the event’s stock requirement.</p>
+    <div class="form-actions"><button class="btn btn-primary">{{ 'Save venue item' if item else 'Add venue item' }}</button></div>
+</form>
+{% endmacro %}
+
+{% block event_content %}
+<div class="page-heading">
+    <div>
+        <h1>{{ 'Edit venue' if venue else 'Register venue' }}</h1>
+        {% if venue %}<p>{{ venue.name }}{% if not venue.active %}, inactive{% endif %}</p>
+        {% elif suggestion %}<p>Suggested by {{ suggestion.requester.name }}</p>{% endif %}
+    </div>
+    <div class="form-actions">
+        <a class="btn btn-secondary" href="{{ url_for('venues.index') }}">Venue Directory</a>
+        {% if venue %}<a class="btn btn-secondary" href="{{ url_for('venues.detail',venue_id=venue.id) }}">View venue</a>{% endif %}
+    </div>
+</div>
+<section class="panel" id="venue-settings" aria-labelledby="venue-details-heading">
+    <h2 id="venue-details-heading">Venue details</h2>
+    <form method="post" autocomplete="off">
+        {{ ui.csrf() }}
+        <div class="event-form-grid">
+            {{ input('name','Venue name',rules='required maxlength="180"') }}
+            <label>Venue type<select name="kind" required>{% for kind in kinds %}
+                <option {% if value('kind','Internal') == kind %}selected{% endif %}>{{ kind }}</option>
+            {% endfor %}</select></label>
+            {{ note('address','Location or address',required=true) }}
+            {{ input('map_url','Map link','url',rules='maxlength="500"') }}
+            {{ input('capacity','Maximum capacity','number',rules='required min="1" max="2147483647"') }}
+            {{ input('contact_name','Booking contact',rules='maxlength="150"') }}
+            {{ input('contact_email','Booking email','email',rules='maxlength="180"') }}
+            {{ input('contact_phone','Booking phone','tel',rules='maxlength="60"') }}
+            {{ note('accessibility','Accessibility') }}
+            {{ note('parking_and_loading','Parking and loading') }}
+            {{ input('opens_at','Booking hours open (Manila)','time') }}
+            {{ input('closes_at','Booking hours close (Manila)','time') }}
+            {{ input('setup_minutes','Minimum setup time (minutes)','number',default='0',rules='min="0" max="1440"') }}
+            {{ input('teardown_minutes','Minimum teardown time (minutes)','number',default='0',rules='min="0" max="1440"') }}
+        </div>
+        <h3>Payment and cancellation</h3>
+        <div class="event-form-grid">
+            <label>Payment method<select name="payment_method" required>{% for method in methods %}
+                <option {% if value('payment_method','Not applicable') == method %}selected{% endif %}>{{ method }}</option>
+            {% endfor %}</select></label>
+            {{ note('payment_terms','Payment terms') }}
+            {{ input('rental_fee','Rental fee (PHP)','number',default='0',rules='min="0" max="999999999999.99" step="0.01"') }}
+            {{ input('deposit','Deposit (PHP)','number',default='0',rules='min="0" max="999999999999.99" step="0.01"') }}
+            {{ note('balance_terms','Balance due terms') }}
+            {{ note('cancellation_terms','Cancellation terms') }}
+            <label>Account name (optional)<input name="account_name" maxlength="180" autocomplete="off"></label>
+            <label>Account number (optional)<input name="account_number" maxlength="80" autocomplete="off"></label>
+        </div>
+        {% if venue and venue.payment_account %}
+        <p class="event-form-note">Leave either account field blank to keep its saved value.</p>
+        <label class="event-check"><input type="checkbox" name="clear_account"> Clear saved account details</label>
+        {% else %}
+        <p class="event-form-note">Account details are visible only to Admin and Finance users from the protected payment page.</p>
+        {% endif %}
+        <div class="form-actions">
+            <button class="btn btn-primary">{{ 'Save venue' if venue else 'Register venue' }}</button>
+        </div>
+    </form>
+    {% if venue %}
+    <form class="form-actions" method="post" action="{{ url_for('venues.manage',venue_id=venue.id) }}">
+        {{ ui.csrf() }}<input type="hidden" name="action" value="status"><input type="hidden" name="active" value="{{ '0' if venue.active else '1' }}">
+        <button class="btn btn-secondary">{{ 'Deactivate venue' if venue.active else 'Activate venue' }}</button>
+    </form>
+    {% endif %}
+</section>
+{% if venue %}
+<section class="panel" id="venue-rooms">
+    <h2>Rooms and halls</h2>
+    {% for room in venue.spaces %}<details>
+        <summary>{{ room.name }}, {{ room.capacity }} people{{ ' (inactive)' if not room.active }}</summary>
+        {{ room_form(room) }}
+    </details>{% endfor %}
+    <details><summary>Add room</summary>{{ room_form() }}</details>
+</section>
+<section class="panel" id="venue-items">
+    <h2>Venue-provided items</h2>
+    {% for item in venue.resources %}<details>
+        <summary>{{ item.name }}, {{ item.quantity }} {{ item.unit }}{{ ' (inactive)' if not item.active }}</summary>
+        {{ resource_form(item) }}
+    </details>{% endfor %}
+    <details><summary>Add venue item</summary>{{ resource_form() }}</details>
+</section>
+<section class="panel" id="venue-blackouts">
+    <h2>Blackout dates</h2>
+    {% if venue.blackouts %}
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Start</th><th scope="col">End</th><th scope="col">Room scope</th><th scope="col">Reason</th><th scope="col">Action</th></tr></thead>
+        <tbody>{% for block in venue.blackouts %}
+        <tr><td>{{ event_datetime(block.starts_at) }}</td><td>{{ event_datetime(block.ends_at) }}</td>
+            <td>{{ block.space.name if block.space else 'Entire venue' }}</td><td>{{ block.reason }}</td>
+            <td><form method="post" action="{{ url_for('venues.manage',venue_id=venue.id) }}">
+                {{ ui.csrf() }}<input type="hidden" name="action" value="remove_blackout"><input type="hidden" name="row_id" value="{{ block.id }}">
+                <button class="btn btn-secondary">Remove blackout</button>
+            </form></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <details><summary>Add blackout</summary>
+        <form method="post" action="{{ url_for('venues.manage',venue_id=venue.id) }}">
+            {{ ui.csrf() }}<input type="hidden" name="action" value="blackout">
+            <div class="event-form-grid">
+                <label>From (Manila)<input type="datetime-local" name="starts_at" required></label>
+                <label>Until (Manila)<input type="datetime-local" name="ends_at" required></label>
+                {{ room_select() }}
+                <label>Reason<input name="reason" maxlength="500" required></label>
+            </div>
+            <div class="form-actions"><button class="btn btn-primary">Add blackout</button></div>
+        </form>
+    </details>
+</section>
+{% endif %}
+{% endblock %}

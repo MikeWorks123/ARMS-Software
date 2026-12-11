@@ -1,0 +1,74 @@
+{% set closeout = item.vehicle_closeout %}
+{% set handover = closeout.return_handover %}
+<section class="panel closeout-panel" id="vehicle-return" aria-labelledby="closeout-summary-title">
+    <h2 id="closeout-summary-title">Vehicle Return &amp; Closeout</h2>
+    <dl class="closeout-fields closeout-summary">
+        <div>
+            <dt>Actual return</dt>
+            <dd>{{ manila_time(handover.occurred_at) }}</dd>
+        </div>
+        <div>
+            <dt>Return odometer</dt>
+            <dd>{{ "{:,}".format(handover.mileage) }} km</dd>
+        </div>
+        <div>
+            <dt>Driver</dt>
+            <dd>{{ handover.person }}</dd>
+        </div>
+        <div>
+            <dt>Vehicle condition</dt>
+            <dd>{{ handover.condition }}</dd>
+        </div>
+        {% if closeout.notes %}
+        <div class="closeout-field-wide">
+            <dt>Return notes</dt>
+            <dd class="message-body">{{ closeout.notes }}</dd>
+        </div>
+        {% endif %}
+    </dl>
+
+    <h3>Trip expenses</h3>
+    {% if closeout.expenses %}
+    <div class="table-scroll" role="region" aria-label="Trip expense details" tabindex="0">
+        <table>
+            <thead><tr><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Amount</th></tr></thead>
+            <tbody>
+            {% for expense in closeout.expenses %}
+                <tr><td>{{ expense.category }}</td><td>{{ expense.description or '—' }}</td><td>₱{{ "{:,.2f}".format(expense.amount) }}</td></tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr><th scope="row" colspan="2">Trip expense total</th><td><strong>₱{{ "{:,.2f}".format(closeout.expense_total) }}</strong></td></tr></tfoot>
+        </table>
+    </div>
+    {% else %}
+    <p>No trip expenses recorded. Total ₱0.00.</p>
+    {% endif %}
+
+    <h3>Maintenance</h3>
+    {% if closeout.maintenance_required %}
+    {% if closeout.hold and closeout.hold.cleared_at %}
+    <p>Hold cleared {{ manila_time(closeout.hold.cleared_at) }}{% if closeout.hold.cleared_reason %} · {{ closeout.hold.cleared_reason }}{% endif %}.</p>
+    {% elif closeout.hold %}
+    <p><strong>Vehicle on maintenance hold</strong></p>
+    {% else %}
+    <p>Maintenance required.</p>
+    {% endif %}
+    {% if closeout.issues %}
+    <div class="table-scroll" role="region" aria-label="Damage and service details" tabindex="0">
+        <table>
+            <thead><tr><th scope="col">Type</th><th scope="col">Details</th><th scope="col">Estimated cost</th></tr></thead>
+            <tbody>
+            {% for issue in closeout.issues %}
+                <tr><td>{{ issue.kind }}</td><td>{{ issue.description }}</td><td>{% if issue.estimate is not none %}₱{{ "{:,.2f}".format(issue.estimate) }}{% else %}—{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+            {% if closeout.issues|rejectattr('estimate', 'none')|list %}
+            <tfoot><tr><th scope="row" colspan="2">Estimated maintenance total</th><td><strong>₱{{ "{:,.2f}".format(closeout.estimated_total) }}</strong></td></tr></tfoot>
+            {% endif %}
+        </table>
+    </div>
+    {% endif %}
+    {% else %}
+    <p>No maintenance required.</p>
+    {% endif %}
+</section>

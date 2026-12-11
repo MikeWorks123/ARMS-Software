@@ -6,6 +6,22 @@
     <h1>{{ vehicle.plate_number }}{% if vehicle.vehicle_name %} · {{ vehicle.vehicle_name }}{% endif %}</h1>
     <a class="btn btn-secondary" href="{{ url_for('fleet.overview') }}">Fleet dispatch</a>
 </header>
+{% if maintenance_hold %}
+<section class="panel" id="maintenance-hold" aria-labelledby="maintenance-hold-title">
+    <h2 id="maintenance-hold-title">Under Maintenance</h2>
+    <p>Hold opened {{ manila_time(maintenance_hold.opened_at) }} during
+        <a href="{{ url_for('requests_bp.track_request', request_id=maintenance_hold.closeout_id) }}">vehicle return and closeout</a>.
+    </p>
+    <p>Existing reservations stay on the calendar. This vehicle cannot accept bookings or check out while the hold is open.</p>
+    {% if allowed('admin') %}
+    <form method="post" class="form-panel" action="{{ url_for('fleet.clear_maintenance_hold', key=vehicle.id) }}">
+        {{ ui.csrf() }}
+        <label>Clearance reason<textarea name="reason" rows="3" maxlength="500" required></textarea></label>
+        <button class="btn btn-primary" type="submit">Clear maintenance hold</button>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
 <section class="panel" id="service" aria-labelledby="service-title">
     <h2 id="service-title">Service history</h2>
     <p>Last recorded odometer: {% if mileage is not none %}{{ '{:,}'.format(mileage) }} km{% else %}No reading yet{% endif %}</p>

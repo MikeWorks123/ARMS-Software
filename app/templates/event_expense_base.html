@@ -1,0 +1,20 @@
+{% extends "event_base.html" %}
+{% block event_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/event_expenses.css') }}">{% endblock %}
+{% block event_content %}
+<div class="page-heading event-workspace-heading">
+    <div>
+        <p class="event-reference">{{ event.reference_no }} · {{ event.name }}</p>
+        <h1>{% block finance_heading %}Budget &amp; expenses{% endblock %}</h1>
+    </div>
+    <div class="form-actions">
+        {% if can_open_event %}<a class="btn btn-secondary" href="{{ url_for('events.detail', event_id=event.id) }}">Back to event</a>{% endif %}
+        <a class="btn btn-secondary" href="{{ url_for('event_expense.export', event_id=event.id) }}">Export CSV</a>
+    </div>
+</div>
+<nav class="event-finance-nav" aria-label="Event finance">
+    <a href="{{ url_for('event_expense.index', event_id=event.id) }}" {% if request.endpoint == 'event_expense.index' %}aria-current="page"{% endif %}>Budget &amp; expenses</a>
+    <a href="{{ url_for('event_expense.closeout', event_id=event.id) }}" {% if request.endpoint == 'event_expense.closeout' %}aria-current="page"{% endif %}>Closeout</a>
+    {% if allowed('finance') %}<a href="{{ url_for('event_expense.queue') }}">Finance queue</a>{% endif %}
+</nav>
+{% block finance_content %}{% endblock %}
+{% endblock %}

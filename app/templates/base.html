@@ -1,64 +1,112 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme-preference="system">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}RequestHub{% endblock %}</title>
-    <link rel="stylesheet"
-      href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css') }}">
     {% block page_head %}{% endblock %}
 </head>
 <body>
+{% from "shell_controls.html" import icon, theme_control %}
 {% if current_user.is_authenticated %}
+{% set endpoint = request.endpoint or '' %}
+{% set groups = {
+    'Event Management': ('events.', 'event_inventory.', 'event_attendance.', 'event_expense.', 'venues.'),
+    'My Work': ('requests_bp.list_requests', 'requests_bp.track_request', 'requests_bp.new_request', 'operations.inbox', 'portal.messages', 'portal.alerts'),
+    'Operations': ('stock.', 'fleet.', 'finance.travel', 'finance.expenses', 'admin.inventory', 'admin.vehicles', 'requests_bp.vehicle_availability', 'desk.queue'),
+    'Reports': ('portal.analytics', 'admin_analytics.', 'portal.audit', 'finance.budgets'),
+    'Administration': ('operations.people', 'admin.employees', 'operations.rules', 'review_support.', 'data_tools.', 'desk.targets')
+} %}
+{% set crumbs = namespace(group='') %}
+{% for group, prefixes in groups.items() %}{% if endpoint.startswith(prefixes) %}{% set crumbs.group = group %}{% endif %}{% endfor %}
+{% set pages = {
+    'requests_bp.dashboard': 'Dashboard', 'desk.catalog': 'Service Catalog', 'requests_bp.list_requests': 'All Requests',
+    'requests_bp.track_request': 'Request Details', 'requests_bp.new_request': 'New Request',
+    'events.calendar': 'Event Calendar', 'events.index': 'Event Tracker', 'events.create': 'New Event Request',
+    'events.detail': 'Event Details', 'events.edit': 'Edit Event', 'events.wishlist': 'Inventory Wishlist',
+    'events.analytics': 'Event Analytics', 'events.templates': 'Event Templates', 'venues.index': 'Venue Directory',
+    'event_attendance.manage': 'Registration and Attendance', 'event_attendance.employee_rsvp': 'Event Registration',
+    'event_expense.queue': 'Event Finance', 'event_expense.index': 'Budget and Expenses', 'event_expense.closeout': 'Closeout Report',
+    'venues.detail': 'Venue Details', 'venues.suggest': 'Suggest a Venue',
+    'operations.inbox': 'Approvals', 'portal.messages': 'Messages', 'portal.alerts': 'Alerts',
+    'desk.queue': 'Admin Work Queue', 'requests_bp.vehicle_availability': 'Vehicle Calendar',
+    'admin.inventory': 'Inventory', 'stock.overview': 'Stock and Purchasing', 'admin.vehicles': 'Manage Vehicles',
+    'fleet.overview': 'Fleet Dispatch', 'finance.travel_queue': 'Travel Settlements', 'portal.analytics': 'Analytics',
+    'admin_analytics.dashboard': 'Admin Analytics', 'finance.budgets': 'Cost Centers and Budgets', 'portal.audit': 'Audit History',
+    'operations.people': 'Users and Departments', 'admin.employees': 'Employee Directory', 'operations.rules': 'Approval Rules',
+    'review_support.coverage': 'Approval Coverage', 'desk.targets': 'Service Targets', 'data_tools.imports': 'CSV Import',
+    'portal.profile': 'My Profile'
+} %}
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="app-shell">
-    <aside class="sidebar">
-        <div class="brand">
-            <span class="brand-icon">R</span>
-            RequestHub
-        </div>
+    <aside class="sidebar rh-sidebar" id="rh-sidebar" aria-label="RequestHub sidebar">
+        <a class="brand rh-brand" href="{{ url_for('requests_bp.dashboard') }}">
+            <span class="brand-icon" aria-hidden="true">R</span>
+            <span>RequestHub</span>
+        </a>
 
         {% include "nav.html" %}
 
         <div class="sidebar-footer">
             <div class="user-mini">
-                <div class="avatar">{{ current_user.name[0]|upper }}</div>
-                <div>
+                <div class="avatar" aria-hidden="true">{{ current_user.name[:1]|upper }}</div>
+                <div class="rh-user-label">
                     <strong>{{ current_user.name }}</strong>
-                    <small>{{ current_user.role }}</small>
+                    <small>{{ current_user.role|replace('_', ' ')|title }}</small>
                 </div>
             </div>
-            <a class="profile-link" href="{{ url_for('portal.profile') }}" {% if request.endpoint=='portal.profile' %}aria-current="page"{% endif %}>My Profile</a>
-            <form action="{{ url_for('auth.logout') }}" method="POST">
+            <a class="profile-link" href="{{ url_for('portal.profile') }}" {% if endpoint == 'portal.profile' %}aria-current="page"{% endif %}>{{ icon('user', 16) }}My Profile</a>
+            <a class="profile-link" href="{{ url_for('portal.user_manual') }}">{{ icon('help', 16) }}User Manual</a>
+            <form action="{{ url_for('auth.logout') }}" method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="logout-btn">Sign out</button>
+                <button class="logout-btn">{{ icon('log-out', 16) }}<span>Sign out</span></button>
             </form>
         </div>
     </aside>
+    <div class="rh-nav-backdrop" data-nav-backdrop hidden></div>
 
     <main id="main-content" class="main-content" tabindex="-1">
-        <header class="topbar">
-            <div>
-                <strong>Company Request Portal</strong>
-                <small> / Admin Services</small>
+        <header class="topbar rh-topbar">
+            <div class="rh-page-location">
+                <button type="button" class="rh-menu-button" data-nav-toggle aria-controls="rh-sidebar" aria-expanded="false">
+                    {{ icon('menu', 20) }}<span class="rh-sr-only">Toggle navigation</span>
+                </button>
+                <nav class="rh-breadcrumbs" aria-label="Breadcrumb">
+                    <a class="rh-breadcrumb-root" href="{{ url_for('requests_bp.dashboard') }}">Company Request Portal</a>
+                    {% if crumbs.group %}{{ icon('chevron', 12) }}<span class="rh-breadcrumb-group">{{ crumbs.group }}</span>{% endif %}
+                    {% if endpoint in pages %}{{ icon('chevron', 12) }}<span class="rh-breadcrumb-page" aria-current="page">{{ pages[endpoint] }}</span>{% endif %}
+                </nav>
             </div>
-            <div class="topbar-right">
-                <span class="online-dot"></span>
-                {{ current_user.department.name if current_user.department else 'Company' }}
+            <div class="rh-topbar-actions">
+                {% if current_user.department %}
+                <span class="rh-department" title="{{ current_user.department.name }}">{{ icon('office', 16) }}<span>{{ current_user.department.name }}</span></span>
+                {% endif %}
+                <a href="{{ url_for('portal.alerts') }}" class="rh-topbar-alerts" aria-label="Alerts{% if unread_alerts %}, {{ unread_alerts }} unread{% endif %}" title="Alerts">
+                    {{ icon('bell', 18) }}
+                    {% if unread_alerts %}<span class="rh-unread-indicator" aria-hidden="true"></span>{% endif %}
+                </a>
+                {{ theme_control() }}
+                <a class="btn btn-primary rh-new-request" href="{{ url_for('desk.catalog') }}" aria-label="New request" title="New request">
+                    {{ icon('plus', 17) }}<span>New request</span>
+                </a>
             </div>
         </header>
 
         <section class="page-content">
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% for category, message in messages %}
-                    <div class="alert {{ category }}" role="{{ 'alert' if category in ('error', 'warning') else 'status' }}">{{ message }}</div>
+                    <div class="alert {{ category }}" role="{{ 'alert' if category in ('danger', 'error', 'warning') else 'status' }}">{{ message }}</div>
                 {% endfor %}
             {% endwith %}
             {% block content %}{% endblock %}
         </section>
     </main>
 </div>
+<script src="{{ url_for('static', filename='js/shell.js') }}" defer></script>
 {% else %}
     {% block auth_content %}{% endblock %}
 {% endif %}

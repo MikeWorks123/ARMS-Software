@@ -12,14 +12,14 @@
     padding: .65rem 1rem;
     border-radius: 8px;
     color: var(--text);
-    background: #e7edf7;
+    background: var(--rh-surface-soft);
     text-decoration: none;
     font-weight: 600;
 }
 
 .analytics-sections a[aria-current="page"] {
-    background: #174696;
-    color: #fff;
+    background: var(--rh-primary);
+    color: var(--rh-on-primary);
 }
 
 .analytics-filter .filters { margin: 0; }
@@ -37,9 +37,9 @@
 .analytics-stat {
     min-width: 0;
     padding: 1rem;
-    background: #fff;
+    background: var(--rh-surface);
     border: 1px solid var(--border);
-    border-left: 3px solid #2364c6;
+    border-left: 3px solid var(--rh-accent);
     border-radius: 8px;
 }
 
@@ -69,9 +69,15 @@
 }
 
 .chart-legend li { display: flex; align-items: center; gap: .35rem; }
-.chart-swatch { width: .72rem; height: .72rem; border-radius: 3px; background: #2464c8; }
-.chart-legend li:nth-child(2) .chart-swatch { background: #087f72; }
-.chart-frame { position: relative; width: 100%; height: 237px; }
+.chart-swatch { width: .72rem; height: .72rem; border-radius: 3px; background: var(--rh-chart-blue); }
+.chart-legend li:nth-child(2) .chart-swatch { background: var(--rh-chart-teal); }
+.chart-frame {
+    position: relative;
+    width: 100%;
+    height: 237px;
+    color: var(--rh-muted);
+    border-color: var(--rh-chart-grid);
+}
 .chart-frame canvas { display: block; height: 100%; width: 100%; }
 .chart-tooltip {
     position: absolute;
@@ -79,15 +85,15 @@
     max-width: min(16rem, 90%);
     padding: .4rem .65rem;
     border-radius: 6px;
-    background: #15243a;
-    color: #fff;
+    background: var(--rh-chart-tooltip);
+    color: var(--rh-chart-tooltip-text);
     font-size: .75rem;
     line-height: 1.5;
     white-space: pre-line;
     pointer-events: none;
 }
 
-.chart-empty { display: grid; place-items: center; min-height: 150px; background: #f5f7fb; border-radius: 8px; padding: 1rem; }
+.chart-empty { display: grid; place-items: center; min-height: 150px; background: var(--rh-surface-soft); border-radius: 8px; padding: 1rem; }
 .chart-values { padding-top: .55rem; margin-top: .55rem; border-top: 1px solid var(--border); }
 .chart-values summary { padding: .35rem 0; }
 .sr-only {

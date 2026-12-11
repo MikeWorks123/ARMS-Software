@@ -6,7 +6,8 @@
     <a class="btn btn-secondary" href="{{ url_for('fleet.overview') }}#drivers">Driver roster</a>
 </header>
 <section class="panel">
-    <p>{{ driver.employee_no }} · {{ 'Active' if driver.is_active else 'Inactive' }}</p>
+    {% set status = fleet_driver_status(driver) %}
+    <p>{{ driver.employee_no }} · {{ status }}{% if status == 'In Progress' and not driver.is_active %} · Inactive{% endif %}</p>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Trips assigned to {{ driver.name }}">
         <table>
             <thead><tr><th scope="col">Request</th><th scope="col">Vehicle</th><th scope="col">Departure</th><th scope="col">Return</th><th scope="col">Status</th></tr></thead>
@@ -16,9 +17,13 @@
             <tr>
                 <td><a href="{{ url_for('requests_bp.track_request', request_id=assignment.request_id) }}">{{ assignment.request.reference_no }}</a></td>
                 <td>{{ trip.vehicle.plate_number if trip.vehicle else 'Unassigned' }}</td>
-                <td>{{ trip.departure_at.strftime('%d %b %Y %H:%M') }}</td>
-                <td>{{ trip.return_at.strftime('%d %b %Y %H:%M') }}</td>
-                <td>{{ assignment.request.status }}</td>
+                <td>{{ fleet_schedule_time(trip.departure_at) }}</td>
+                <td>{{ fleet_schedule_time(trip.return_at) }}</td>
+                <td>{{ fleet_trip_status(assignment.request) }}
+                    {% if assignment.request.status in ('Submitted', 'Pending Approval', 'Approved', 'In Progress') and fleet_maintenance_hold(trip.vehicle_id) %}
+                    <br><strong>Under Maintenance · booking conflict</strong>
+                    {% endif %}
+                </td>
             </tr>
             {% else %}
             <tr><td colspan="5">No assigned trips.</td></tr>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-theme-preference="system">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Guest RSVP | RequestHub</title>
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/event_attendance.css') }}">
+    <script src="{{ url_for('static', filename='js/event_attendance.js') }}" defer></script>
+</head>
+<body>
+{% from "shell_controls.html" import theme_control %}
+<main class="attn-guest">
+    <header><strong>RequestHub</strong>{{ theme_control() }}</header>
+    {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+    {% if success %}<div class="alert" role="status">{{ success }}</div>{% endif %}
+    <section class="panel">
+      {% if event %}
+        <h1>{{ event.name }}</h1>
+        <p>{{ event_datetime(event.starts_at) }} to {{ event_datetime(event.ends_at) }} Manila time</p>
+        <p>{{ event.venue }}{% if event.venue_address %}<br>{{ event.venue_address }}{% endif %}</p>
+        <h2>Guest RSVP</h2>
+        {% if attendee %}
+        <p>Your RSVP is <strong>{{ attendee.status }}</strong>.</p>
+        {% if attendee.status == 'Waitlisted' %}<p>All seats are booked. Open your invitation again to check your status.</p>{% endif %}
+        {% endif %}
+
+        {% if opened %}
+        <form method="post" class="attn-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="invite_token" value="{{ token }}">
+            {% if attendee and attendee.status in ('Confirmed','Waitlisted') %}
+              {% if not attendee.checked_in_at %}<button class="btn btn-secondary" name="action" value="cancel">Cancel RSVP</button>{% endif %}
+            {% else %}
+              {% if not attendee %}
+                <label>Your name<input name="guest_name" maxlength="150" autocomplete="name" required></label>
+                <label>Organization (optional)<input name="organization" maxlength="150" autocomplete="organization"></label>
+              {% endif %}
+              <button class="btn btn-primary" name="action" value="register">Register guest</button>
+            {% endif %}
+        </form>
+        {% else %}<p>Registration is closed.</p>{% endif %}
+        {% include "event_attendance_pass.html" %}
+      {% else %}
+        <h1>Guest invitation</h1>
+        <p>Use the invitation provided by your event organizer.</p>
+        <form method="post" class="attn-form" data-invite-open>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Invitation code<input name="invite_token" maxlength="43" pattern="[A-Za-z0-9_\-]{43}" autocomplete="off" required></label>
+            <button class="btn btn-primary" name="action" value="open">Open invitation</button>
+        </form>
+      {% endif %}
+    </section>
+</main>
+</body>
+</html>

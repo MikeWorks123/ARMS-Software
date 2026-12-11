@@ -1,0 +1,33 @@
+.attn-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: .75rem;
+    margin-block: 1rem;
+}
+.attn-stats > div {
+    padding: .65rem;
+    border: 1px solid var(--rh-border);
+    border-radius: var(--rh-radius);
+    background: var(--rh-surface-soft);
+}
+.attn-stats dt { color: var(--rh-muted); }
+.attn-stats dd { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.attn-panels,
+.attn-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .75rem;
+}
+.attn-inline { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.attn-inline input { flex: 1 1 18rem; }
+.attn-form { display: grid; align-items: start; gap: .65rem; margin-top: .65rem; }
+.attn-form > .btn { justify-self: start; }
+.attn-row-action .btn { margin-block: .35rem; }
+.attn-row-action :where(input, select) { min-width: 9rem; }
+.attn-pass { margin-block-start: 1rem; padding-block-start: .7rem; border-top: 1px solid var(--rh-border); }
+.attn-pass img { display: block; width: min(100%, 10rem); height: auto; background: #fff; }
+.attn-code { letter-spacing: .09em; font: 600 1.05rem "Consolas", monospace; color: var(--rh-text); }
+.attn-guest { width: min(100% - 2rem, 37rem); margin: 1.5rem auto; }
+.attn-guest > header { display: flex; justify-content: space-between; align-items: center; gap: .65rem; margin-block-end: 1rem; }
+.attn-guest > header strong { font-size: 1.12rem; }
+[data-camera-preview] { width: min(100%, 22rem); border-radius: var(--rh-radius); }

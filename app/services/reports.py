@@ -4,9 +4,10 @@ from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Font, PatternFill
 from app.models import ServiceRequest
+from app.services.custom_fields import export_values
 
 
-def export_requests(query=None):
+def export_requests(query=None, custom_columns=()):
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Company Requests"
@@ -22,7 +23,11 @@ def export_requests(query=None):
         "Created At"
     ]
 
-    sheet.append(headers)
+    headers.extend(column.label for column in custom_columns)
+    header_cells = [WriteOnlyCell(sheet, value) for value in headers]
+    for cell in header_cells:
+        cell.data_type = 's'
+    sheet.append(header_cells)
 
     for cell in sheet[1]:
         cell.font = Font(bold=True, color="FFFFFF")
@@ -32,10 +37,8 @@ def export_requests(query=None):
 
     if query is None:
         query = ServiceRequest.query.order_by(ServiceRequest.created_at.desc())
-    items = query.all()
-
-    for item in items:
-        values = [
+    def request_row(item):
+        return (
             item.reference_no,
             item.request_type,
             item.title,
@@ -43,8 +46,11 @@ def export_requests(query=None):
             item.department.name if item.department else None,
             item.status,
             item.priority,
-            item.created_at.replace(tzinfo=None)
-        ]
+            item.created_at.replace(tzinfo=None) if item.created_at else None,
+        )
+
+    rows = ((item, request_row(item)) for item in query.yield_per(150))
+    for values in export_values('requests', rows, custom_columns):
         cells = [WriteOnlyCell(sheet, value) for value in values]
         for cell in cells:
             if isinstance(cell.value, str):

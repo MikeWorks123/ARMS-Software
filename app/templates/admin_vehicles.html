@@ -3,8 +3,10 @@
 {% import "list_controls.html" as ui with context %}
 {% block title %}Manage Vehicles | RequestHub{% endblock %}
 {% from "data_controls.html" import actions with context %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
-<div class="page-heading"><h1>Manage Vehicles</h1>{{ actions('vehicles', true) }}</div>
+{% set fields = custom_table('vehicles', vehicles) %}
+<div class="page-heading"><h1>Manage Vehicles</h1><div class="form-actions">{{ custom.link(fields) }}{{ actions('vehicles', true) }}</div></div>
 <section class="panel form-panel"><h2>Add vehicle</h2>
     <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -12,15 +14,22 @@
         <label>Plate number<input name="plate_number" required maxlength="30"></label>
         <label>Vehicle type<input name="vehicle_type" required maxlength="80" placeholder="e.g. Van"></label>
         <label>Passenger seats (excluding driver)<input type="number" name="capacity" min="1" required></label>
+        {{ custom.inputs(fields.all_columns, prefix='new-vehicle') }}
         <div class="form-actions"><button class="btn btn-primary">Add vehicle</button></div>
     </form>
 </section>
-<section class="panel"><h2>Fleet</h2><form class="filters">{{ ui.field('search','Name, plate or type') }}{{ ui.choices('active','Status',[('1','In service'),('0','Out of service')]) }}{{ ui.field('seats','Minimum seats','number') }}{{ ui.choices('order','Sort',[('plate','Plate'),('name','Vehicle name'),('capacity','Most seats')]) }}{{ ui.filters_end() }}</form><div class="table-scroll"><table>
-    <thead><tr><th>Vehicle</th><th>Plate</th><th>Type</th><th>Passenger seats</th><th>Status</th><th>Action</th></tr></thead>
+<section class="panel"><h2>Fleet</h2><form class="filters">{{ ui.field('search','Name, plate or type') }}{{ ui.choices('active','Status',[('1','In service'),('0','Out of service')]) }}{{ ui.field('seats','Minimum seats','number') }}{{ ui.choices('order','Sort',[('plate','Plate'),('name','Vehicle name'),('capacity','Most seats')]) }}{{ custom.filters(fields) }}{{ ui.filters_end() }}</form><div class="table-scroll"><table>
+    <thead><tr><th>Vehicle</th><th>Plate</th><th>Type</th><th>Passenger seats</th><th>Status</th>{{ custom.headers(fields) }}<th>Action</th></tr></thead>
     <tbody>{% for v in vehicles %}
     <tr><td><a href="{{ url_for('portal.edit_entry',catalog='vehicles',entry_id=v.id) }}">{{ v.vehicle_name }}</a></td><td>{{ v.plate_number }}</td><td>{{ v.vehicle_type }}</td><td>{{ v.capacity }}</td>
-        <td>{{ 'In service' if v.is_active else 'Out of service' }}</td><td>{{ availability_button('vehicles', v) }}</td></tr>
-    {% else %}<tr><td colspan="6">No vehicles added yet.</td></tr>{% endfor %}</tbody>
+        <td>
+            {% set status = fleet_vehicle_status(v) %}
+            {% if status == 'Under Maintenance' %}
+            <a href="{{ url_for('fleet.vehicle_history', key=v.id, _anchor='maintenance-hold') }}">Under Maintenance</a>
+            {% else %}{{ status }}{% endif %}
+            {% if not v.is_active and status in ('Under Maintenance', 'In Progress') %} · Inactive{% endif %}
+        </td>{{ custom.cells(fields,v) }}<td>{{ availability_button('vehicles', v) }}</td></tr>
+    {% else %}<tr><td colspan="{{ 6 + fields.columns|length }}">No vehicles added yet.</td></tr>{% endfor %}</tbody>
 </table></div>{{ ui.paging(page) }}</section>
 {% include "maintenance.html" %}
 {% endblock %}

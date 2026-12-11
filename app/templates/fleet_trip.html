@@ -2,6 +2,10 @@
 {% set dispatch = item.driver_dispatch %}
 <section class="panel" aria-labelledby="dispatch-title">
     <h2 id="dispatch-title">Driver assignment</h2>
+    {% if fleet_trip_status(item) == 'Dispatched' %}<p><strong>Dispatched</strong> · {{ fleet_schedule_time(item.vehicle_details.departure_at) }} to {{ fleet_schedule_time(item.vehicle_details.return_at) }}</p>{% endif %}
+    {% if item.status in ('Submitted', 'Pending Approval', 'Approved', 'In Progress') and fleet_maintenance_hold(item.vehicle_details.vehicle_id) %}
+    <p><strong>Under Maintenance</strong> · This booking conflicts with an open maintenance hold.</p>
+    {% endif %}
     <p>
         {% if dispatch %}{{ dispatch.driver.name }}{% if allowed('fleet') and not dispatch.driver.is_active %} · Inactive{% endif %}
         {% elif item.vehicle_details.driver_required %}A roster driver is required before checkout.

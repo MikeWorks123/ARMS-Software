@@ -5,11 +5,13 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 from sqlalchemy import func
 
+from app.inventory_units import equivalent_units
 from app.models import Handover, InventoryItem, ServiceRequest, SuppliesRequest, SuppliesRequestItem
 from app.requests.validation import positive_integer, text_field
 from app.services.access import require
 from app.services.events import notify, record
 from app.services.listing import paginate, search
+from app.services.custom_fields import filter_records, form_values, save_values
 from app.services.stock_service import change_stock, locked_stock, quantities_recorded, settle_supplies
 from app.stock_models import PurchaseLine, PurchaseOrder, StockMovement
 from extensions import db
@@ -27,6 +29,7 @@ def overview():
     status = request.args.get("status")
     if status:
         orders = orders.filter_by(status=status)
+    orders = filter_records('purchase_orders', orders)
     current_page = paginate(orders.order_by(PurchaseOrder.id.desc()))
     items = InventoryItem.query.filter_by(is_active=True).order_by(InventoryItem.name, InventoryItem.id).all()
     on_order = dict(
@@ -68,6 +71,7 @@ def new_order():
             db.session.add(order)
             db.session.flush()
             add_line(order)
+            save_values('purchase_orders', order, form_values('purchase_orders', request.form))
             record("STOCK_ORDER_CREATED", f"{order.reference} created for {supplier}.")
             db.session.commit()
             flash("Purchase order created.", "success")
@@ -118,6 +122,7 @@ def order_action(key, action):
         elif action == "place":
             if not order.lines:
                 raise ValueError("Add a line before placing this order.")
+            validate_order_units(order)
             order.status = "Ordered"
         elif action == "receive":
             receive_line(order, order_line(order))
@@ -137,6 +142,17 @@ def order_action(key, action):
     return redirect(url_for("stock.order_detail", key=key))
 
 
+def validate_order_units(order):
+    current_units = {
+        item.id: item.unit
+        for item in InventoryItem.query.filter(
+            InventoryItem.id.in_([line.inventory_id for line in order.lines])
+        ).order_by(InventoryItem.id).with_for_update()
+    }
+    if any(not equivalent_units(current_units[line.inventory_id], line.unit) for line in order.lines):
+        raise ValueError("A catalog unit changed. Remove and re-add the affected line before placing the order.")
+
+
 def order_line(order):
     line_id = positive_integer(request.form.get("line_id"), "purchase line")
     return PurchaseLine.query.filter_by(id=line_id, order_id=order.id).first_or_404()
@@ -151,7 +167,7 @@ def receive_line(order, line):
     if quantity > line.quantity - line.received:
         raise ValueError("The delivery exceeds the remaining order quantity.")
     item = locked_stock(line.inventory_id)
-    if (item.unit or "pcs") != line.unit:
+    if not equivalent_units(item.unit, line.unit):
         raise ValueError("The catalog unit changed. Correct the unit before receiving this order.")
     delivery = text_field(request.form.get("delivery"), "a delivery reference", 200)
     change_stock(
@@ -233,7 +249,7 @@ def return_pickup(item, reason):
     if quantity > collected - returned:
         raise ValueError("The return exceeds the quantity collected and still outstanding.")
     stock_item = locked_stock(line.inventory_item_id)
-    if (stock_item.unit or "pcs") != (line.unit or "pcs"):
+    if not equivalent_units(stock_item.unit, line.unit):
         raise ValueError("The catalog unit has changed. Reconcile the physical stock in its current unit instead.")
     person = text_field(request.form.get("person"), "the returner's name", 150)
     change_stock(

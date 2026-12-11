@@ -1,5 +1,6 @@
 from sqlalchemy import func, or_, select
 
+from app.fleet_models import VehicleMaintenanceHold
 from app.models import MaintenanceWindow, ServiceRequest, Vehicle, VehicleRequest
 
 BOOKED_STATUSES = ("Submitted", "Pending Approval", "Approved", "In Progress")
@@ -19,8 +20,16 @@ def available_vehicles(start, end, passengers, exclude_request=None):
         overlap=overlap.where(ServiceRequest.id!=exclude_request)
     maintenance=select(MaintenanceWindow.id).where(MaintenanceWindow.vehicle_id==Vehicle.id,
         MaintenanceWindow.start<end,MaintenanceWindow.end>start).exists()
+    open_hold = select(VehicleMaintenanceHold.id).where(
+        VehicleMaintenanceHold.vehicle_id == Vehicle.id,
+        VehicleMaintenanceHold.cleared_at.is_(None),
+    ).exists()
     return Vehicle.query.filter(
-        Vehicle.is_active.is_(True), Vehicle.capacity >= passengers, ~overlap.exists(), ~maintenance
+        Vehicle.is_active.is_(True),
+        Vehicle.capacity >= passengers,
+        ~overlap.exists(),
+        ~maintenance,
+        ~open_hold,
     ).order_by(Vehicle.vehicle_name, Vehicle.plate_number)
 
 

@@ -1,0 +1,10 @@
+{% macro select_unit(options, current=none) %}
+<label>Unit
+    <select name="unit" required>
+        <option value="">Choose a unit</option>
+        {% for code, label in options %}
+        <option value="{{ code }}" {% if code == current %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+</label>
+{% endmacro %}

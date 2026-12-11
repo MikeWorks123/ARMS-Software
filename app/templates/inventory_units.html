@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Inventory Units | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <h1>Inventory units</h1>
+    <a class="btn btn-secondary" href="{{ url_for('admin.inventory') }}">Inventory</a>
+</div>
+<section class="panel form-panel">
+    <h2>Add a unit</h2>
+    <form method="post">
+        {{ ui.csrf() }}
+        <input type="hidden" name="action" value="create">
+        <label>Unit name<input name="label" maxlength="30" required></label>
+        <div class="form-actions"><button class="btn btn-primary">Add unit</button></div>
+    </form>
+</section>
+<section class="panel">
+    <h2>Available units</h2>
+    <p>Inactive units remain on existing stock, supply requests, and purchase records.</p>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Unit</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+        {% for code, (label, active) in records.items() %}
+        <tr>
+            <th scope="row">{{ label }}</th><td>{{ 'Active' if active else 'Inactive' }}</td>
+            <td><form method="post">
+                {{ ui.csrf() }}
+                <input type="hidden" name="action" value="status">
+                <input type="hidden" name="code" value="{{ code }}">
+                <input type="hidden" name="active" value="{{ '0' if active else '1' }}">
+                <button class="btn btn-secondary" aria-label="{{ 'Deactivate' if active else 'Activate' }} {{ label }}">{{ 'Deactivate' if active else 'Activate' }}</button>
+            </form></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% endblock %}

@@ -1,17 +1,20 @@
 {% extends "base.html" %}
 {% import "list_controls.html" as ui with context %}
 {% block title %}Budgets | RequestHub{% endblock %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
-<h1>Cost centers and budgets</h1>
+{% set fields = custom_table('cost_centers',rows|map(attribute=0)|list) %}
+<header class="page-heading"><h1>Cost centers and budgets</h1>{{ custom.link(fields) }}</header>
 <section class="panel">
-    <form class="filters"><label>Budget year<input name="year" type="number" min="1" max="9999" value="{{ year }}" required></label><button class="btn btn-primary">View budget year</button></form>
+    <form class="filters"><label>Budget year<input name="year" type="number" min="1" max="9999" value="{{ year }}" required></label>{{ custom.filters(fields) }}<button class="btn btn-primary">View budget year</button></form>
     <div class="table-scroll"><table>
-        <thead><tr><th scope="col">Cost center</th><th scope="col">Department</th><th scope="col">Budget</th><th scope="col">Committed</th><th scope="col">Actual</th><th scope="col">Remaining</th></tr></thead>
+        <thead><tr><th scope="col">Cost center</th><th scope="col">Department</th><th scope="col">Budget</th><th scope="col">Committed</th><th scope="col">Actual</th><th scope="col">Remaining</th>{{ custom.headers(fields) }}{% if fields.all_columns %}<th scope="col">Actions</th>{% endif %}</tr></thead>
         <tbody>{% for center, limit, committed, actual in rows %}<tr>
             <th scope="row">{{ center.code }} · {{ center.name }}</th><td>{{ center.department.name if center.department else 'All departments' }}</td>
             <td>{{ '{:,.2f}'.format(limit) if limit is not none else 'Unset' }}</td><td>{{ '{:,.2f}'.format(committed) }}</td><td>{{ '{:,.2f}'.format(actual) }}</td>
             <td>{{ '{:,.2f}'.format(limit-committed-actual) if limit is not none else '—' }}</td>
-        </tr>{% else %}<tr><td colspan="6">No cost centers yet.</td></tr>{% endfor %}</tbody>
+        {{ custom.cells(fields,center) }}{% if fields.all_columns %}<td>{{ custom.edit_link(fields,center) }}</td>{% endif %}
+        </tr>{% else %}<tr><td colspan="{{ 6 + fields.columns|length + (1 if fields.all_columns else 0) }}">No cost centers yet.</td></tr>{% endfor %}</tbody>
     </table></div>
     <p>Spend uses the trip departure year or supply due year. Commitments include open requests. Actual costs include collected supplies and finance-approved travel expenses.</p>
 </section>
@@ -20,6 +23,7 @@
     <form method="post">{{ ui.csrf() }}<input type="hidden" name="action" value="center">
         <label>Code<input name="code" maxlength="40" required></label><label>Name<input name="name" maxlength="120" required></label>
         <label>Department<select name="department"><option value="">All departments</option>{% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></label>
+        {{ custom.inputs(fields.all_columns, prefix='new-cost-center') }}
         <div class="form-actions"><button class="btn btn-primary">Add cost center</button></div>
     </form>
 </section>

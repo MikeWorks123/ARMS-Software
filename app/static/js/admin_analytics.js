@@ -1,7 +1,15 @@
 (() => {
-    const palette = ["#2464c8", "#087f72"];
-    const axisColor = "#475569";
-    const gridColor = "#dce4ef";
+    const paintCharts = [];
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+    function chartColors(frame, swatches) {
+        const frameStyle = getComputedStyle(frame);
+        return {
+            axis: frameStyle.color,
+            grid: frameStyle.borderTopColor,
+            series: swatches.map(swatch => getComputedStyle(swatch).backgroundColor),
+        };
+    }
 
     function scaleFor(series, digits) {
         const max = Math.max(0, ...series.flatMap(row => row.values));
@@ -20,15 +28,15 @@
         return text + "…";
     }
 
-    function text(ctx, label, x, y, align = "center") {
+    function text(ctx, label, x, y, color, align = "center") {
         ctx.textBaseline = "middle";
         ctx.textAlign = align;
-        ctx.fillStyle = axisColor;
+        ctx.fillStyle = color;
         ctx.fillText(label, x, y);
     }
 
-    function gridLine(ctx, x1, y1, x2, y2) {
-        ctx.strokeStyle = gridColor;
+    function gridLine(ctx, x1, y1, x2, y2, color) {
+        ctx.strokeStyle = color;
         ctx.lineWidth = 1;
         ctx.setLineDash([]);
         ctx.beginPath();
@@ -37,7 +45,7 @@
         ctx.stroke();
     }
 
-    function drawVertical(ctx, width, height, data, scale, format) {
+    function drawVertical(ctx, width, height, data, scale, format, colors) {
         const right = width - 12;
         const bottom = height - 25;
         const top = 12;
@@ -49,17 +57,17 @@
 
         for (let i = 0; i <= scale.ticks; i++) {
             const val = i * scale.step;
-            gridLine(ctx, left, y(val), right, y(val));
-            text(ctx, format(val), left - 7, y(val), "right");
+            gridLine(ctx, left, y(val), right, y(val), colors.grid);
+            text(ctx, format(val), left - 7, y(val), colors.axis, "right");
         }
         const labelsEvery = data.labels.length > 8 && cell < 32 ? 2 : 1;
         data.labels.forEach((label, i) => {
-            if (i % labelsEvery === 0) text(ctx, fitLabel(ctx, label, cell * labelsEvery), x(i), bottom + 14);
+            if (i % labelsEvery === 0) text(ctx, fitLabel(ctx, label, cell * labelsEvery), x(i), bottom + 14, colors.axis);
         });
 
         const barWidth = Math.min(30, cell * .7 / data.series.length);
         data.series.forEach((series, index) => {
-            const color = palette[index % palette.length];
+            const color = colors.series[index] || colors.axis;
             ctx.fillStyle = color;
             if (data.kind === "line") {
                 ctx.strokeStyle = color;
@@ -88,7 +96,7 @@
             ? -1 : Math.min(data.labels.length - 1, Math.floor((xCoord - left) / cell));
     }
 
-    function drawHorizontal(ctx, width, height, data, scale, format) {
+    function drawHorizontal(ctx, width, height, data, scale, format, colors) {
         const right = width - 17;
         const bottom = height - 25;
         const top = 7;
@@ -98,13 +106,13 @@
 
         for (let i = 0; i <= scale.ticks; i++) {
             const value = i * scale.step;
-            gridLine(ctx, x(value), top, x(value), bottom);
-            text(ctx, format(value), x(value), bottom + 14);
+            gridLine(ctx, x(value), top, x(value), bottom, colors.grid);
+            text(ctx, format(value), x(value), bottom + 14, colors.axis);
         }
         data.labels.forEach((label, i) => {
             const center = top + rowHeight * (i + .5);
-            text(ctx, fitLabel(ctx, label, left - 9), left - 7, center, "right");
-            ctx.fillStyle = palette[0];
+            text(ctx, fitLabel(ctx, label, left - 9), left - 7, center, colors.axis, "right");
+            ctx.fillStyle = colors.series[0] || colors.axis;
             const barHeight = Math.min(20, rowHeight * .59);
             ctx.fillRect(left, center - barHeight / 2, x(data.series[0].values[i]) - left, barHeight);
         });
@@ -115,6 +123,7 @@
     for (const script of document.querySelectorAll(".chart-data")) {
         const figure = script.closest("figure");
         const frame = figure.querySelector(".chart-frame");
+        const swatches = [...figure.querySelectorAll(".chart-swatch")];
         const canvas = frame.querySelector("canvas");
         const tooltip = frame.querySelector(".chart-tooltip");
         const ctx = canvas.getContext("2d");
@@ -138,14 +147,17 @@
             canvas.width = Math.round(width * ratio);
             canvas.height = Math.round(height * ratio);
             ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-            ctx.font = "11px Inter, Segoe UI, sans-serif";
+            const font = getComputedStyle(figure).fontFamily;
+            ctx.font = "11px " + font;
+            const colors = chartColors(frame, swatches);
             tooltip.hidden = true;
             locate = data.kind === "bar"
-                ? drawHorizontal(ctx, width, height, data, scale, tickFormat)
-                : drawVertical(ctx, width, height, data, scale, tickFormat);
+                ? drawHorizontal(ctx, width, height, data, scale, tickFormat, colors)
+                : drawVertical(ctx, width, height, data, scale, tickFormat, colors);
         };
 
         new ResizeObserver(paint).observe(frame);
+        paintCharts.push(paint);
         paint();
         canvas.addEventListener("pointermove", event => {
             const bounds = canvas.getBoundingClientRect();
@@ -163,5 +175,18 @@
             tooltip.style.top = Math.max(3, y - tooltip.offsetHeight - 8) + "px";
         });
         canvas.addEventListener("pointerleave", () => { tooltip.hidden = true; });
+    }
+
+    if (paintCharts.length) {
+        let update;
+        const repaint = () => {
+            cancelAnimationFrame(update);
+            update = requestAnimationFrame(() => paintCharts.forEach(paint => paint()));
+        };
+        new MutationObserver(repaint).observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["data-theme"],
+        });
+        systemTheme.addEventListener("change", repaint);
     }
 })();

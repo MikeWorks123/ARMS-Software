@@ -1,0 +1,30 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Venue payment details | RequestHub{% endblock %}
+{% block event_content %}
+<div class="page-heading">
+    <div><h1>Payment details</h1><p>{{ venue.name }}</p></div>
+    <a class="btn btn-secondary" href="{{ url_for('venues.detail',venue_id=venue.id) }}">Back to venue</a>
+</div>
+<section class="panel">
+    <dl class="event-facts">
+        <dt>Payment method</dt><dd>{{ venue.payment_method }}</dd>
+        <dt>Payment terms</dt><dd>{{ venue.payment_terms or '—' }}</dd>
+        <dt>Rental fee</dt><dd>₱{{ '{:,.2f}'.format(venue.rental_fee) }}</dd>
+        <dt>Deposit</dt><dd>₱{{ '{:,.2f}'.format(venue.deposit) }}</dd>
+        <dt>Balance due</dt><dd>{{ venue.balance_terms or '—' }}</dd>
+        <dt>Cancellation terms</dt><dd>{{ venue.cancellation_terms or '—' }}</dd>
+        {% if account %}
+        <dt>Account name</dt><dd>{{ account.name or '—' }}</dd>
+        <dt>Account number</dt><dd>{{ account.number or '—' }}</dd>
+        {% endif %}
+    </dl>
+    {% if venue.payment_account and not account %}
+    <form method="post">{{ ui.csrf() }}
+        <button class="btn btn-primary">Show account details</button>
+    </form>
+    {% elif not venue.payment_account %}
+    <p>No payment account has been recorded.</p>
+    {% endif %}
+</section>
+{% endblock %}

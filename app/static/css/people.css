@@ -57,7 +57,7 @@
 }
 
 .people-disclosure summary:hover {
-    background: #f4f7fc;
+    background: var(--rh-surface-soft);
 }
 
 .people-form {
@@ -102,7 +102,7 @@
     padding: 14px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: #f8fafc;
+    background: var(--rh-surface-soft);
 }
 
 .people-filters label {
@@ -150,20 +150,20 @@
     display: inline-block;
     padding: 4px 9px;
     border-radius: 999px;
-    background: #e8effb;
-    color: #183867;
+    background: var(--rh-accent-soft);
+    color: var(--rh-accent);
     font-size: 12px;
     font-weight: 600;
 }
 
 .people-badge-active {
-    background: #e1f5e9;
-    color: #155d38;
+    background: var(--rh-success-bg);
+    color: var(--rh-success);
 }
 
 .people-badge-inactive {
-    background: #e9edf3;
-    color: #475569;
+    background: var(--rh-status-bg);
+    color: var(--rh-status);
 }
 
 .people-table .people-edit-button {
@@ -172,7 +172,7 @@
 }
 
 .people-edit-button:hover {
-    background: #dce7f5;
+    background: var(--rh-accent-hover);
 }
 
 .people-table .people-editor {
@@ -186,8 +186,8 @@
 
 .people-editor td {
     padding: 17px;
-    border-bottom: 1px solid #b9cdef;
-    background: #f0f5ff;
+    border-bottom: 1px solid var(--rh-border);
+    background: var(--rh-surface-soft);
 }
 
 .people-editor-heading {
@@ -279,6 +279,7 @@
         font-size: 15px;
     }
 
+    .people-table .custom-cell-label,
     .people-cell-label {
         display: block;
         margin-bottom: 3px;

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "list_controls.html" as ui with context %}
 {% block title %}New Purchase Order | RequestHub{% endblock %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
 <h1>New purchase order</h1>
 <section class="panel form-panel">
@@ -19,6 +20,7 @@
             {% endfor %}
         </select></label>
         <label>Quantity<input type="number" name="quantity" min="1" required value="{{ request.form.get('quantity','') }}"></label>
+        {{ custom.inputs(custom_definitions('purchase_orders'),use_submitted=true) }}
         <p>Add more lines before placing the order.</p>
         <div class="form-actions"><button class="btn btn-primary">Create draft order</button>
             <a href="{{ url_for('stock.overview') }}">Cancel</a></div>

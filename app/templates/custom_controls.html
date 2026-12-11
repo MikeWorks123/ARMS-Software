@@ -1,0 +1,63 @@
+{% macro link(data) %}
+<a class="btn btn-secondary" href="{{ url_for('custom_columns.manage',key=data.key) }}">Columns</a>
+{% endmacro %}
+
+{% macro filters(data) %}
+{% if data.all_columns %}
+<label>Custom column<select name="custom_{{ data.key }}">
+    <option value="">Any column</option>
+    {% for column in data.all_columns %}
+    <option value="{{ column.id }}" {% if request.args.get('custom_' ~ data.key) == column.id|string %}selected{% endif %}>{{ column.label }}</option>
+    {% endfor %}
+</select></label>
+<label>Custom value<input name="value_{{ data.key }}" value="{{ request.args.get('value_' ~ data.key,'') }}" maxlength="1000"></label>
+{% endif %}
+{% endmacro %}
+
+{% macro headers(data) %}
+{% for column in data.columns %}<th scope="col" role="columnheader" class="custom-field-heading">{{ column.label }}</th>{% endfor %}
+{% endmacro %}
+
+{% macro cells(data, item) %}
+{% set key = custom_key(data.key,item) %}
+{% for column in data.columns %}
+{% set value = data['values'].get(key, {}).get(column.id) %}
+<td class="custom-field-cell" role="cell">
+    <span class="people-cell-label custom-cell-label" aria-hidden="true">{{ column.label }}</span>
+    {% if value and column.kind == 'link' %}<a href="{{ value }}" rel="noopener noreferrer">{{ value }}</a>
+    {% elif value and column.kind == 'datetime' %}{{ value|replace('T',' ') }}
+    {% else %}{{ value or '—' }}{% endif %}
+</td>
+{% endfor %}
+{% endmacro %}
+
+{% macro edit_link(data, item) %}
+{% if data.all_columns and can_edit_custom(data.key,item) %}
+<a href="{{ url_for('custom_columns.fields',key=data.key,identifier=custom_key(data.key,item)) }}">Edit custom fields</a>
+{% endif %}
+{% endmacro %}
+
+{% macro inputs(columns, values=none, prefix='record', use_submitted=false) %}
+{% for column in columns %}
+{% set name = 'custom_' ~ column.id %}
+{% set stored = (values or {}).get(column.id, '') %}
+{% set value = request.form.get(name,stored) if use_submitted else stored %}
+{% set id = prefix ~ '-' ~ name %}
+    <label for="{{ id }}">{{ column.label }}
+    {% if column.kind in ('choice','boolean') %}
+    <select id="{{ id }}" name="{{ name }}">
+        <option value="">Choose</option>
+        {% for option in (column.choices if column.kind=='choice' else ['Yes','No']) %}
+        <option {% if value == option %}selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+    </select>
+    {% elif column.kind == 'text' %}
+    <input id="{{ id }}" name="{{ name }}" value="{{ value }}" maxlength="1000">
+    {% else %}
+    <input id="{{ id }}" name="{{ name }}" value="{{ value }}"
+           type="{{ {'link':'url','number':'number','currency':'number','date':'date','datetime':'datetime-local'}[column.kind] }}"
+           {% if column.kind in ('number','currency') %}step="{{ '.01' if column.kind=='currency' else 'any' }}"{% endif %}>
+    {% endif %}
+    </label>
+{% endfor %}
+{% endmacro %}

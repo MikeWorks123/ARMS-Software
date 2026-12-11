@@ -9,12 +9,14 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
+from app.inventory_units import resolve_unit, unit_choices
 from app.models import Department, InventoryItem, ServiceRequest, User, Vehicle
 from app.portal import amount, filtered_requests
 from app.requests.validation import positive_integer, text_field
 from app.services.access import allowed, require
 from app.services.catalog_listing import inventory_listing, users_listing, vehicles_listing
 from app.services.events import record
+from app.services.custom_fields import export_values, visible_columns
 from app.services.reports import export_requests
 from extensions import db
 
@@ -22,7 +24,7 @@ data_tools = Blueprint("data_tools", __name__)
 MAX_BYTES = 256 * 1024
 MAX_ROWS = 500
 SCHEMAS = {
-    "inventory": ("supplies", InventoryItem, "sku", ("sku", "name", "unit", "quantity_on_hand", "reorder_level", "unit_cost")),
+    "inventory": ("supplies", InventoryItem, "sku", ("sku", "name", "unit", "quantity_on_hand", "reorder_level", "unit_cost", "additional_details")),
     "vehicles": ("fleet", Vehicle, "plate_number", ("plate_number", "vehicle_name", "vehicle_type", "capacity")),
     "users": ("admin", User, "email", ("email", "name", "employee_no", "department")),
 }
@@ -32,12 +34,13 @@ def nonnegative(value, label):
     return 0 if value == "0" else positive_integer(value, label)
 
 
-def prepare_record(kind, row, departments):
+def prepare_record(kind, row, departments, units):
     if kind == "inventory":
         return dict(
             sku=text_field(row["sku"], "SKU", 50).upper(),
             name=text_field(row["name"], "an item name", 180),
-            unit=text_field(row["unit"], "unit", 30),
+            unit=resolve_unit(row["unit"], choices=units),
+            additional_details=text_field(row.get("additional_details"), "additional details", 1000, required=False) or None,
             quantity_on_hand=nonnegative(row["quantity_on_hand"].strip(), "opening stock"),
             reorder_level=nonnegative(row["reorder_level"].strip(), "reorder level"),
             unit_cost=amount(row["unit_cost"]),
@@ -64,8 +67,13 @@ def prepare_record(kind, row, departments):
 def parse_import(kind, data):
     _, model, key, fields = SCHEMAS[kind]
     reader = csv.DictReader(StringIO(data, newline=""), strict=True)
-    if not reader.fieldnames or set(reader.fieldnames) != set(fields) or len(reader.fieldnames) != len(fields):
+    headers = reader.fieldnames or []
+    provided = set(headers)
+    expected = set(fields)
+    legacy_inventory = kind == "inventory" and provided == expected - {"additional_details"}
+    if len(headers) != len(provided) or (provided != expected and not legacy_inventory):
         raise ValueError("Use the exact column headers in the downloadable template.")
+    units = unit_choices() if kind == "inventory" else []
     departments = {d.name: d.id for d in Department.query.all()} if kind == "users" else {}
     column = getattr(model, key)
     existing = {v for v, in db.session.query(func.lower(column)).filter(column.is_not(None))}
@@ -77,7 +85,7 @@ def parse_import(kind, data):
         try:
             if None in row or any(v is None for v in row.values()):
                 raise ValueError("Column count does not match the header.")
-            prepared = prepare_record(kind, row, departments)
+            prepared = prepare_record(kind, row, departments, units)
             normalized = prepared[key].lower()
             if normalized in existing:
                 raise ValueError(f"Duplicate {key.replace('_', ' ')}.")
@@ -188,33 +196,34 @@ def catalog_export(kind):
         query = inventory_listing()
         fields = (
             "sku", "name", "unit", "quantity_on_hand", "reserved_quantity", "available_quantity",
-            "reorder_level", "unit_cost", "active",
+            "reorder_level", "unit_cost", "active", "additional_details",
         )
         rows = (
-            (item.sku, item.name, item.unit, item.quantity_on_hand or 0, item.reserved_quantity,
-             item.available_quantity, item.reorder_level, item.unit_cost, "Yes" if item.is_active else "No")
+            (item, (item.sku, item.name, item.unit, item.quantity_on_hand or 0, item.reserved_quantity,
+             item.available_quantity, item.reorder_level, item.unit_cost, "Yes" if item.is_active else "No", item.additional_details))
             for item in query.yield_per(200)
         )
     elif kind == "vehicles":
         query = vehicles_listing()
         fields = ("plate_number", "vehicle_name", "vehicle_type", "capacity", "active")
         rows = (
-            (vehicle.plate_number, vehicle.vehicle_name, vehicle.vehicle_type, vehicle.capacity,
-             "Yes" if vehicle.is_active else "No")
+            (vehicle, (vehicle.plate_number, vehicle.vehicle_name, vehicle.vehicle_type, vehicle.capacity,
+             "Yes" if vehicle.is_active else "No"))
             for vehicle in query.yield_per(200)
         )
     else:
         query = users_listing().options(joinedload(User.department))
         fields = ("email", "name", "employee_no", "department", "role", "duty", "active")
         rows = (
-            (user.email, user.name, user.employee_no, user.department.name if user.department else None,
-             user.role, user.duty, "Yes" if user.is_active else "No")
+            (user, (user.email, user.name, user.employee_no, user.department.name if user.department else None,
+             user.role, user.duty, "Yes" if user.is_active else "No"))
             for user in query.yield_per(200)
         )
     output = StringIO(newline="")
     writer = csv.writer(output, quoting=csv.QUOTE_ALL)
-    writer.writerow(fields)
-    writer.writerows(tuple(safe_csv_cell(value) for value in row) for row in rows)
+    columns = visible_columns(kind)
+    writer.writerow([safe_csv_cell(value) for value in (*fields, *(column.label for column in columns))])
+    writer.writerows(tuple(safe_csv_cell(value) for value in row) for row in export_values(kind, rows, columns))
     return export_file(BytesIO(output.getvalue().encode("utf-8-sig")), f"requesthub-{kind}.csv", "text/csv")
 
 
@@ -223,7 +232,7 @@ def catalog_export(kind):
 def filtered_export():
     order = ServiceRequest.created_at.asc() if request.args.get("order") == "oldest" else ServiceRequest.created_at.desc()
     return export_file(
-        export_requests(filtered_requests().order_by(order, ServiceRequest.id.desc())),
+        export_requests(filtered_requests().order_by(order, ServiceRequest.id.desc()), visible_columns('requests')),
         "requesthub-filtered-requests.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )

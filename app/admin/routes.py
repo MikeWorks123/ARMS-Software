@@ -5,12 +5,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from app.employee_models import Employee
+from app.inventory_units import resolve_unit, unit_choices
 from app.models import InventoryItem, Vehicle
 from app.requests.validation import positive_integer, text_field
 from app.services.events import record
 from app.services.access import require
 from app.services.catalog_listing import inventory_listing, vehicles_listing
 from app.services.listing import paginate, search
+from app.services.custom_fields import filter_records, form_values, save_values
 from app.services.reports import export_requests
 from app.services.stock_service import change_stock
 from extensions import db
@@ -44,6 +46,7 @@ def employees():
         Employee.department.is_not(None), Employee.department != "",
     ).distinct().order_by(Employee.department).all()
     statuses = db.session.query(Employee.employment_status).distinct().order_by(Employee.employment_status).all()
+    query = filter_records('employees', query)
     page = paginate(query.order_by(func.lower(Employee.full_name), Employee.employee_id))
     return render_template("employees.html", page=page, departments=[(value, value) for value, in departments],
                            statuses=[(value, value) for value, in statuses])
@@ -53,7 +56,7 @@ def employees():
 @login_required
 def inventory():
     page = paginate(inventory_listing())
-    return render_template("inventory.html",items=page.items,page=page)
+    return render_template("inventory.html", items=page.items, page=page, units=unit_choices())
 
 
 @admin.post("/inventory")
@@ -65,10 +68,12 @@ def add_supply():
         raw = form.get("quantity_on_hand", "").strip()
         item = InventoryItem(name=text_field(form.get("name"), "an item name", 180),
                              sku=text_field(form.get("sku"), "SKU", 50, required=False).upper() or None,
-                             unit=text_field(form.get("unit"), "a unit", 30),
+                             unit=resolve_unit(form.get("unit")),
+                             additional_details=text_field(form.get("additional_details"), "additional details", 1000, required=False) or None,
                              quantity_on_hand=0 if raw == "0" else positive_integer(raw, "opening quantity"))
         db.session.add(item)
         db.session.flush()
+        save_values('inventory', item, form_values('inventory', form))
         record("SUPPLY_ADDED", f"{item.name} #{item.id}, opening quantity {item.quantity_on_hand} {item.unit}")
         db.session.commit()
     except ValueError as exc:
@@ -113,6 +118,8 @@ def vehicles():
                           vehicle_type=text_field(form.get("vehicle_type"), "a vehicle type", 80),
                           capacity=positive_integer(form.get("capacity"), "passenger seats"))
         db.session.add(vehicle)
+        db.session.flush()
+        save_values('vehicles', vehicle, form_values('vehicles', form))
         record("VEHICLE_ADDED", f"{vehicle.vehicle_name} · {vehicle.plate_number}")
         db.session.commit()
     except ValueError as exc:

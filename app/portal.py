@@ -1,14 +1,17 @@
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from pathlib import Path
 
 from flask import (
     Blueprint,
     abort,
+    current_app,
     flash,
     redirect,
     render_template,
     request,
+    send_from_directory,
     session,
     url_for,
 )
@@ -31,16 +34,25 @@ from app.models import (
     VehicleRequest,
     utcnow,
 )
+from app.inventory_units import change_inventory_unit, unit_choices
 from app.requests.validation import positive_integer, text_field
 from app.services.access import allowed, eligible_steps, require, visible_requests
 from app.services.events import record
 from app.services.listing import dates, paginate, search
+from app.services.custom_fields import filter_records, form_values, save_values
 from app.services.metrics import operational_metrics
 from app.services.stock_service import change_stock
 from app.services.vehicle_service import BOOKED_STATUSES
 from extensions import db
 
 portal = Blueprint("portal", __name__)
+
+
+@portal.get("/help/user-manual")
+@login_required
+def user_manual():
+    docs = Path(current_app.root_path).parent / "docs"
+    return send_from_directory(docs, "RequestHub User Manual.docx", as_attachment=True)
 
 
 def amount(value):
@@ -61,7 +73,7 @@ def edit_entry(catalog, entry_id):
     model = InventoryItem if supply else Vehicle
     entry = db.get_or_404(model, entry_id, with_for_update=request.method == "POST")
     fields = (
-        ("name", "sku", "unit", "reorder_level", "unit_cost", "is_active")
+        ("name", "sku", "unit", "additional_details", "reorder_level", "unit_cost", "is_active")
         if supply
         else ("vehicle_name", "plate_number", "vehicle_type", "capacity", "is_active")
     )
@@ -77,10 +89,11 @@ def edit_entry(catalog, entry_id):
             if supply:
                 entry.name = text_field(form.get("name"), "an item name", 180)
                 entry.sku = text_field(form.get("sku"), "SKU", 50, required=False).upper() or None
-                unit = text_field(form.get("unit"), "a unit", 30)
-                if unit != entry.unit and entry.reserved_quantity:
-                    raise ValueError("Release existing reservations before changing the unit.")
-                entry.unit = unit
+                entry.unit = change_inventory_unit(entry, form.get("unit"))
+                if "additional_details" in form:
+                    entry.additional_details = text_field(
+                        form.get("additional_details"), "additional details", 1000, required=False,
+                    ) or None
                 entry.unit_cost = amount(form.get("unit_cost"))
                 entry.reorder_level = int(form.get("reorder_level", ""))
                 delta = int(form.get("adjustment") or 0)
@@ -112,6 +125,9 @@ def edit_entry(catalog, entry_id):
                 if conflict:
                     raise ValueError("An upcoming booking needs more seats. Reschedule it first.")
                 entry.capacity = capacity
+            custom_changed = save_values(catalog, entry, form_values(catalog, form))
+            if custom_changed:
+                record('CUSTOM_FIELDS_UPDATED', f'{catalog} #{entry_id} · {len(custom_changed)} fields. {reason}')
             changes = [f"{k}: {v} → {getattr(entry, k)}" for k, v in before.items() if v != getattr(entry, k)]
             if changes:
                 record("CATALOG_UPDATED", f"{catalog} #{entry.id}. " + "; ".join(changes) + ". " + reason)
@@ -124,7 +140,10 @@ def edit_entry(catalog, entry_id):
                 "That SKU or plate is already registered." if isinstance(exc, IntegrityError) else str(exc),
                 "error",
             )
-    return render_template("edit_entry.html", entry=entry, supply=supply, version=version)
+    return render_template(
+        "edit_entry.html", entry=entry, supply=supply, version=version,
+        units=unit_choices(entry.unit) if supply else [],
+    )
 
 
 @portal.route("/profile", methods=["GET", "POST"])
@@ -202,7 +221,7 @@ def filtered_requests():
                                  ServiceRequest.requester.has(User.name.icontains(term, autoescape=True))))
     if request.args.get("mine") == "1":
         query = query.filter_by(requester_id=current_user.id)
-    return query
+    return filter_records('requests', query)
 
 
 @portal.get("/analytics")
@@ -324,7 +343,9 @@ def alerts():
         ServiceRequest.query.filter_by(workflow_status="Trigger Failed").all() if allowed("admin") else []
     )
     page = paginate(Notification.query.filter_by(user_id=current_user.id).order_by(Notification.id.desc()))
-    return render_template("alerts.html", overdue=overdue, late=late, stock=stock, failed=failed, page=page)
+    from app.event_views import event_reminders
+    return render_template("alerts.html", overdue=overdue, late=late, stock=stock, failed=failed, page=page,
+                           event_reminders=event_reminders(current_user))
 
 
 @portal.app_context_processor

@@ -1,27 +1,35 @@
 {% extends "base.html" %}
 {% block title %}Vehicle Calendar | RequestHub{% endblock %}
+{% import 'custom_controls.html' as custom with context %}
+{% import 'list_controls.html' as ui with context %}
 {% block content %}
+{% set trip_fields = custom_table('requests',bookings) %}
+{% set vehicle_fields = custom_table('vehicles',vehicles) if allowed('fleet') else none %}
 <div class="page-heading"><h1>Vehicle Calendar</h1></div>
 <section class="panel">
-    <h2>Vehicle requests</h2>
+    <div class="page-heading"><h2>Vehicle requests</h2>{{ custom.link(trip_fields) }}</div>
+    {% if trip_fields.all_columns %}<form class="filters" method="get">{{ custom.filters(trip_fields) }}{{ ui.filters_end() }}</form>{% endif %}
     <div class="table-scroll"><table>
-        <thead><tr><th>Departure</th><th>Return</th><th>Vehicle</th><th>Destination</th><th>Reference</th><th>Status</th></tr></thead>
+        <thead><tr><th>Departure</th><th>Return</th><th>Vehicle</th><th>Destination</th><th>Reference</th><th>Status</th>{{ custom.headers(trip_fields) }}</tr></thead>
         <tbody>{% for booking in bookings %}
-        <tr><td>{{ booking.vehicle_details.departure_at.strftime('%d %b %Y %H:%M') }}</td>
-            <td>{{ booking.vehicle_details.return_at.strftime('%d %b %Y %H:%M') }}</td>
+        <tr><td>{{ fleet_schedule_time(booking.vehicle_details.departure_at) }}</td>
+            <td>{{ fleet_schedule_time(booking.vehicle_details.return_at) }}</td>
             <td>{{ booking.vehicle_details.vehicle.plate_number if booking.vehicle_details.vehicle else booking.vehicle_details.vehicle_type or 'Unassigned' }}</td><td>{{ booking.vehicle_details.destination }}</td><td><a href="{{ url_for('requests_bp.track_request', request_id=booking.id) }}">{{ booking.reference_no }}</a></td>
-            <td>{{ booking.status }}</td></tr>
-        {% else %}<tr><td colspan="6">No scheduled vehicle requests to show.</td></tr>{% endfor %}</tbody>
+            <td>{{ fleet_trip_status(booking) }}
+                {% if fleet_maintenance_hold(booking.vehicle_details.vehicle_id) %}<br><strong>Under Maintenance · booking conflict</strong>{% endif %}
+            </td>{{ custom.cells(trip_fields,booking) }}</tr>
+        {% else %}<tr><td colspan="{{ 6 + trip_fields.columns|length }}">No scheduled vehicle requests to show.</td></tr>{% endfor %}</tbody>
     </table></div>
 </section>
 <section class="panel">
-    <h2>Active fleet</h2>
+    <div class="page-heading"><h2>Active fleet</h2>{% if vehicle_fields %}{{ custom.link(vehicle_fields) }}{% endif %}</div>
+    {% if vehicle_fields and vehicle_fields.all_columns %}<form class="filters" method="get">{{ custom.filters(vehicle_fields) }}{{ ui.filters_end() }}</form>{% endif %}
     <div class="table-scroll"><table>
-        <thead><tr><th>Vehicle</th><th>Plate</th><th>Type</th><th>Seats</th></tr></thead>
+        <thead><tr><th>Vehicle</th><th>Plate</th><th>Type</th><th>Seats</th><th>Current status</th>{% if vehicle_fields %}{{ custom.headers(vehicle_fields) }}{% endif %}</tr></thead>
         <tbody>{% for vehicle in vehicles %}
         <tr><td>{{ vehicle.vehicle_name or '—' }}</td><td>{{ vehicle.plate_number }}</td>
-            <td>{{ vehicle.vehicle_type or '—' }}</td><td>{{ vehicle.capacity or '—' }}</td></tr>
-        {% else %}<tr><td colspan="4">No active vehicles recorded.</td></tr>{% endfor %}</tbody>
+            <td>{{ vehicle.vehicle_type or '—' }}</td><td>{{ vehicle.capacity or '—' }}</td><td>{{ fleet_vehicle_status(vehicle) }}</td>{% if vehicle_fields %}{{ custom.cells(vehicle_fields,vehicle) }}{% endif %}</tr>
+        {% else %}<tr><td colspan="{{ 5 + (vehicle_fields.columns|length if vehicle_fields else 0) }}">No active vehicles recorded.</td></tr>{% endfor %}</tbody>
     </table></div>
 </section>
 {% endblock %}

@@ -1,0 +1,10 @@
+{% from "event_expense_format.html" import money %}
+<div class="event-finance-totals" aria-label="Event finances in Philippine pesos">
+    {% set headings = [('proposed','Proposed'), ('approved','Approved'), ('committed','Committed'), ('actual','Actual'), ('variance','Variance')] %}
+    {% for key, label in headings %}
+    <div class="event-finance-total">
+        <span>{{ label }}</span>
+        <strong{% if key == 'variance' and (finance.totals.variance or 0) > 0 %} class="event-finance-over"{% endif %}>₱{{ money(finance.totals.get(key)) }}</strong>
+    </div>
+    {% endfor %}
+</div>

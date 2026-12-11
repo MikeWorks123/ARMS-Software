@@ -1,0 +1,130 @@
+/* Keep form fields practical on narrow request pages. */
+.closeout-panel {
+    max-width: 900px;
+}
+
+.closeout-panel [hidden] {
+    display: none;
+}
+
+.closeout-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: .85rem 1rem;
+}
+
+.closeout-fields > *,
+.closeout-panel fieldset {
+    min-width: 0;
+}
+
+.closeout-panel label,
+.closeout-driver strong,
+.closeout-summary dt {
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.closeout-panel input,
+.closeout-panel select,
+.closeout-panel textarea {
+    min-width: 0;
+    min-height: 44px;
+}
+
+.closeout-panel small,
+.closeout-vehicle {
+    color: var(--text);
+}
+
+.closeout-panel small {
+    display: block;
+    margin-top: .35rem;
+}
+
+.closeout-field-wide {
+    grid-column: 1 / -1;
+}
+
+.closeout-group {
+    margin: 1.25rem 0;
+    padding: .8rem 1rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.closeout-group > legend,
+.closeout-row > legend {
+    padding: 0 .35rem;
+    font-weight: 600;
+}
+
+.closeout-row {
+    background: var(--rh-surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin: .5rem 0 .7rem;
+    padding: .65rem .8rem .8rem;
+}
+
+.closeout-row > legend {
+    font-size: .85rem;
+}
+
+.closeout-line {
+    grid-template-columns: minmax(7rem, 1fr) minmax(10rem, 2fr) minmax(8rem, 1fr);
+}
+
+.closeout-row [data-remove-row] {
+    margin-top: .65rem;
+}
+
+.closeout-panel button,
+.closeout-check {
+    min-height: 44px;
+}
+
+.closeout-panel .closeout-check input {
+    width: 1.15rem;
+    height: 1.15rem;
+    min-height: 0;
+    margin: 0;
+}
+
+.closeout-panel form:not(:has([data-maintenance-checkbox]:checked)) .closeout-maintenance {
+    display: none;
+}
+
+.closeout-expense-total {
+    display: flex;
+    justify-content: flex-end;
+    gap: .7rem;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.closeout-summary dd {
+    margin: .3rem 0 0;
+    overflow-wrap: anywhere;
+}
+
+.closeout-panel .table-scroll td {
+    overflow-wrap: anywhere;
+}
+
+.closeout-panel .table-scroll td:last-child {
+    white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+    .closeout-line {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    .closeout-fields {
+        grid-template-columns: 1fr;
+    }
+}

@@ -2,13 +2,15 @@
 {% import "list_controls.html" as ui with context %}
 {% block title %}Employee Directory | RequestHub{% endblock %}
 {% block page_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/employees.css') }}">{% endblock %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
+{% set fields = custom_table('employees', page.items|map(attribute=0)|list) %}
 <header class="page-heading">
     <div>
         <h1>Employee Directory</h1>
         <p>Read-only employee records from the central directory.</p>
     </div>
-    <a class="btn btn-secondary" href="{{ url_for('operations.people') }}">Users and Departments</a>
+    <div class="form-actions">{{ custom.link(fields) }}<a class="btn btn-secondary" href="{{ url_for('operations.people') }}">Users and Departments</a></div>
 </header>
 <section class="panel" aria-labelledby="employee-records">
     <div class="employee-list-heading">
@@ -19,7 +21,7 @@
         {{ ui.field('search', 'Employee ID, name, email or title', 'search') }}
         {{ ui.choices('department', 'Department', departments) }}
         {{ ui.choices('status', 'Employment status', statuses) }}
-        {{ ui.filters_end() }}
+        {{ custom.filters(fields) }}{{ ui.filters_end() }}
     </form>
     <div class="table-scroll employee-table-wrap" role="region" aria-labelledby="employee-records" tabindex="0">
         <table class="employee-table">
@@ -33,6 +35,8 @@
                     <th scope="col">Supervisor</th>
                     <th scope="col">Employment status</th>
                     <th scope="col">Source updated (UTC)</th>
+                    {{ custom.headers(fields) }}
+                    {% if fields.all_columns %}<th scope="col">Actions</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -46,9 +50,11 @@
                     <td>{{ supervisor_name or employee.supervisor_name or employee.supervisor_employee_id or '—' }}</td>
                     <td><span class="employee-status{% if employee.employment_status|lower == 'active' %} employee-status-active{% elif employee.employment_status|lower == 'inactive' %} employee-status-inactive{% endif %}">{{ employee.employment_status }}</span></td>
                     <td>{% if employee.source_updated_at %}{{ employee.source_updated_at|utcstamp }}{% else %}—{% endif %}</td>
+                    {{ custom.cells(fields,employee) }}
+                    {% if fields.all_columns %}<td>{{ custom.edit_link(fields,employee) }}</td>{% endif %}
                 </tr>
                 {% else %}
-                <tr><td colspan="8" class="employee-empty">
+                <tr><td colspan="{{ 8 + fields.columns|length + (1 if fields.all_columns else 0) }}" class="employee-empty">
                     {% if request.args.get('search') or request.args.get('department') or request.args.get('status') %}
                     No employees match these filters.
                     {% elif page.page > 1 %}

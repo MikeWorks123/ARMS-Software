@@ -1,0 +1,37 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block page_head %}
+    {{ super() }}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/event_analytics.css') }}">
+{% endblock %}
+{% block event_content %}
+<div class="page-heading"><h1>Event analytics</h1><a class="btn btn-secondary" href="{{ url_for('events.export', **filters) }}">Export matching CSV</a></div>
+<form class="panel filters">
+    {{ ui.field('year','Event year',type='number',value=year) }}
+    {{ ui.choices('department','Department',departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}
+    <button type="submit" class="btn btn-primary">Apply filters</button>
+</form>
+<div class="event-metrics">
+    <div class="panel"><strong>{{ stats.requests }}</strong><span>Event requests</span></div>
+    <div class="panel"><strong>{{ stats.approved }}</strong><span>Approved or closed</span></div>
+    <div class="panel"><strong>{{ stats.hours if stats.hours is not none else '—' }}</strong><span>Average approval hours</span></div>
+    <div class="panel"><strong>{{ stats.last_minute }}</strong><span>Submitted within seven days</span></div>
+    <div class="panel"><strong>{{ stats.shortages }}</strong><span>Events with wishlist items</span></div>
+    <div class="panel"><strong>₱{{ '{:,.2f}'.format(stats.approved_budget) }}</strong><span>Approved budget</span></div>
+    <div class="panel"><strong>₱{{ '{:,.2f}'.format(stats.actual) }}</strong><span>Recorded spending</span></div>
+</div>
+<section class="panel">
+    <div class="page-heading"><h2>Requests by event month</h2><a href="{{ url_for('events.index', **filters) }}">View matching events</a></div>
+    <div class="event-chart-scroll"><div class="event-chart" role="list" aria-label="Event requests by month">
+        {% for month, count, height in months %}
+        <div role="listitem"><span>{{ count }}</span><div class="event-chart-track"><span class="event-chart-bar" style="height: {{ height }}%"></span></div><span>{{ month }}</span></div>
+        {% endfor %}
+    </div></div>
+</section>
+<section class="panel">
+    <h2>Most requested items</h2>
+    <div class="table-scroll"><table><thead><tr><th scope="col">Item</th><th scope="col">Unit</th><th scope="col">Matching request lines</th></tr></thead>
+    <tbody>{% for (name, unit), total in top_items %}<tr><td>{{ name }}</td><td>{{ unit or '—' }}</td><td>{{ total }}</td></tr>
+    {% else %}<tr><td colspan="3">There are no inventory lines in this period.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

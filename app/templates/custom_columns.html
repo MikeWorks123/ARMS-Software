@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}{{ config.label }} Columns | RequestHub{% endblock %}
+{% block content %}
+<header class="page-heading">
+    <h1>{{ config.label }} Columns</h1>
+    <a class="btn btn-secondary" href="{{ url_for(config.endpoint) }}">Back to {{ config.label }}</a>
+</header>
+{% if can_manage %}
+<section class="panel form-panel">
+    <h2>Add Column</h2>
+    <form method="post">
+        {{ ui.csrf() }}<input type="hidden" name="action" value="new">
+        <label>Column name<input name="label" maxlength="80" required></label>
+        <label>Type<select name="kind" id="custom-kind">{% for key, title in field_types.items() %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select></label>
+        <label id="custom-choices">Choices (one per line, for Choice fields)<textarea name="choices" rows="4" maxlength="2500"></textarea></label>
+        <button class="btn btn-primary">Add column</button>
+    </form>
+</section>
+<section class="panel">
+    <h2>Shared columns</h2>
+    <div class="table-scroll" role="region" aria-label="Shared custom columns" tabindex="0"><table>
+        <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+        <tbody>{% for column in all_columns %}
+        <tr><th scope="row">{{ column.label }}</th><td>{{ field_types[column.kind] }}</td>
+            <td>{{ 'Active' if column.active else 'Archived' }}</td><td><form method="post">
+                {{ ui.csrf() }}<input type="hidden" name="action" value="toggle"><input type="hidden" name="column_id" value="{{ column.id }}">
+                <button class="btn btn-secondary">{{ 'Archive' if column.active else 'Restore' }}</button>
+            </form></td></tr>
+        {% else %}<tr><td colspan="4">No custom columns have been added.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endif %}
+<section class="panel">
+    <h2>My custom columns</h2>
+    {% if preferences %}
+    <p>Show or hide columns in your own view. Use lower position numbers to move columns earlier.</p>
+    <form method="post">
+        {{ ui.csrf() }}<input type="hidden" name="action" value="view">
+        <div class="table-scroll" role="region" aria-label="My column preferences" tabindex="0"><table>
+            <thead><tr><th scope="col">Column</th><th scope="col">Show</th><th scope="col">Position</th></tr></thead>
+            <tbody>{% for column in preferences %}
+            <tr><th scope="row">{{ column.label }}</th><td><input type="checkbox" style="width:auto" name="show" value="{{ column.id }}" aria-label="Show {{ column.label }}" {% if column.id in visible_ids %}checked{% endif %}></td>
+                <td><input type="number" min="1" max="10000" name="order_{{ column.id }}" aria-label="Position of {{ column.label }}" value="{{ loop.index }}" required></td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+        <button class="btn btn-primary">Save my view</button>
+    </form>
+    {% else %}<p>Custom columns will appear here when they are added to this list.</p>{% endif %}
+</section>
+{% endblock %}

@@ -17,6 +17,7 @@ def database_uri(value):
 
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY")
+    VENUE_PAYMENT_KEY = os.getenv("VENUE_PAYMENT_KEY")
     SQLALCHEMY_DATABASE_URI = database_uri(os.getenv("DATABASE_URL", ""))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER") or "uploads"

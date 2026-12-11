@@ -12,6 +12,7 @@ from app.services.access import allowed, require, visible_requests
 from app.services.events import notify, record
 from app.services.finance import budget_totals
 from app.services.listing import paginate
+from app.services.custom_fields import filter_records, form_values, save_values
 from extensions import db
 
 finance = Blueprint("finance", __name__)
@@ -34,6 +35,8 @@ def budgets():
                                     name=text_field(request.form.get("name"), "a cost center name", 120),
                                     department_id=dep)
                 db.session.add(center)
+                db.session.flush()
+                save_values('cost_centers', center, form_values('cost_centers', request.form))
                 record("COST_CENTER_CREATED", f"{center.code} · {center.name} · Department {dep or 'all'}")
             elif action == "limit":
                 center = db.get_or_404(CostCenter, positive_integer(request.form.get("center_id"), "cost center"),
@@ -60,7 +63,8 @@ def budgets():
         return redirect(url_for("finance.budgets", year=year))
     centers = CostCenter.query.order_by(CostCenter.code).all()
     limits = {b.cost_center_id: b.limit for b in AnnualBudget.query.filter_by(year=year)}
-    rows = [(c, limits.get(c.id), *budget_totals(c.id, year)) for c in centers]
+    matching = filter_records('cost_centers', CostCenter.query).order_by(CostCenter.code)
+    rows = [(c, limits.get(c.id), *budget_totals(c.id, year)) for c in matching]
     return render_template("finance_budgets.html", year=year, rows=rows, centers=centers,
                            departments=Department.query.order_by(Department.name).all())
 
@@ -72,6 +76,7 @@ def travel_queue():
     query = TravelSettlement.query
     if request.args.get("status"):
         query = query.filter_by(status=request.args["status"])
+    query = filter_records('travel_settlements', query)
     return render_template("finance_queue.html", page=paginate(query.order_by(TravelSettlement.id.desc())))
 
 

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% import "list_controls.html" as ui with context %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
-<h1>Approval rules</h1>
+{% set fields = custom_table('approval_rules',rules) %}
+<header class="page-heading"><h1>Approval rules</h1>{{ custom.link(fields) }}</header>
 <section class="panel form-panel">
     <h2>Add approval stage</h2>
     <p>Requests use their department’s matching stages, then general rules if none match. With no matching rule, another administrator can approve.</p>
@@ -27,10 +29,12 @@
         </label>
         <label>Minimum estimated cost (travel)<input type="number" min="0" step=".01" value="0" name="minimum_cost">
         </label>
+        {{ custom.inputs(fields.all_columns, prefix='new-rule') }}
         <button class="btn btn-primary">Add stage</button>
     </form>
 </section>
 <section class="panel">
+    {% if fields.all_columns %}<form class="filters" method="get">{{ custom.filters(fields) }}{{ ui.filters_end() }}</form>{% endif %}
     <div class="table-scroll">
         <table>
             <tr>
@@ -39,7 +43,7 @@
                 <th>Stage</th>
                 <th>Approver</th>
                 <th>Minimum cost</th>
-                <th>Status</th>
+                <th>Status</th>{{ custom.headers(fields) }}{% if fields.all_columns %}<th scope="col">Actions</th>{% endif %}
             </tr>
             {% for r in rules %}
             <tr>
@@ -54,10 +58,11 @@
                         <button class="btn btn-secondary">{{ 'Disable' if r.is_active else 'Enable' }}</button>
                     </form>
                 </td>
+                {{ custom.cells(fields,r) }}{% if fields.all_columns %}<td>{{ custom.edit_link(fields,r) }}</td>{% endif %}
             </tr>
             {% else %}
             <tr>
-                <td colspan="6">Using the default administrator approval.</td>
+                <td colspan="{{ 6 + fields.columns|length + (1 if fields.all_columns else 0) }}">Using the default administrator approval.</td>
             </tr>
             {% endfor %}</table>
     </div>

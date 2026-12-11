@@ -1,0 +1,228 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Registration and Attendance | RequestHub{% endblock %}
+{% block event_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_attendance.css') }}">
+<script src="{{ url_for('static', filename='js/event_attendance.js') }}" defer></script>
+{% endblock %}
+
+{% macro participant_form(action, attendee, title, reason=false) %}
+<form method="post" class="attn-row-action">
+    {{ ui.csrf() }}
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="attendee_id" value="{{ attendee.id }}">
+    {% if reason %}<label>Reason<input name="reason" maxlength="500" required></label>{% endif %}
+    <button class="btn btn-secondary">{{ title }}</button>
+</form>
+{% endmacro %}
+
+{% block event_content %}
+<header class="page-heading">
+    <div><p class="event-reference">{{ event.reference_no }}</p><h1>Registration and Attendance</h1><p>{{ event.name }} · {{ event_datetime(event.starts_at) }}</p></div>
+    <div class="event-actions">
+        <a class="btn btn-secondary" href="{{ url_for('events.detail', event_id=event.id) }}">Event details</a>
+        {% if registration %}<a class="btn btn-secondary" href="{{ url_for('event_attendance.employee_rsvp', event_id=event.id) }}">Employee registration page</a>{% endif %}
+    </div>
+</header>
+
+{% if guest_link %}
+<section class="panel" aria-labelledby="guest-link-heading">
+    <h2 id="guest-link-heading">Private guest invitation</h2>
+    <p>Copy the link now and share it privately with one guest. The link is shown once.</p>
+    <div class="attn-inline">
+        <input aria-label="Private invitation link" value="{{ guest_link }}" readonly data-copy-source>
+        <button type="button" class="btn btn-primary" data-copy>Copy invitation</button>
+    </div>
+    <p role="status" data-copy-status></p>
+</section>
+{% endif %}
+
+<section class="panel">
+    <div class="event-section-heading">
+        <h2>Attendance summary</h2>
+        {% if registration and registration.finalized_at %}
+        <span class="event-badge event-badge-ready">Finalized {{ event_datetime(registration.finalized_at) }}</span>
+        {% elif registration %}
+        <span class="event-badge">{{ 'Registration open' if registration_open else 'Registration closed' }}</span>
+        {% endif %}
+    </div>
+    <dl class="attn-stats">
+      <div><dt>Confirmed seats</dt><dd>{{ counts.registered }}{% if capacity %} / {{ capacity }}{% endif %}</dd></div>
+      <div><dt>Present</dt><dd>{{ counts.present }}</dd></div>
+      <div><dt>No-shows</dt><dd>{{ counts.no_show if counts.finalized else '—' }}</dd></div>
+      <div><dt>Waitlisted</dt><dd>{{ counts.waitlisted }}</dd></div>
+      <div><dt>Cancelled</dt><dd>{{ counts.cancelled }}</dd></div>
+      <div><dt>Employee check-ins</dt><dd>{{ counts.internal_present }} / {{ counts.internal_registered }}</dd></div>
+      <div><dt>Guest check-ins</dt><dd>{{ counts.external_present }} / {{ counts.external_registered }}</dd></div>
+    </dl>
+    {% if event.status != 'Approved' %}
+    <p>Attendance can be configured and updated while the event is approved.</p>
+    {% elif event.venue_pending %}
+    <p>Registration opens once the event venue is confirmed.</p>
+    {% endif %}
+    {% if registration and can_finalize %}
+    <form method="post">{{ ui.csrf() }}<button class="btn btn-primary" name="action" value="finalize">Finalize attendance</button></form>
+    {% elif registration and registration.finalized_at and event.status == 'Approved' and can_manage %}
+    <details><summary>Reopen attendance</summary><form method="post" class="attn-form">
+        {{ ui.csrf() }}
+        <label>Reason<input type="text" name="reason" maxlength="500" required></label>
+        <button class="btn btn-secondary" name="action" value="reopen">Reopen attendance</button>
+    </form></details>
+    {% endif %}
+</section>
+
+{% if can_configure %}
+<section class="panel">
+    <details {% if not registration %}open{% endif %}>
+        <summary>Registration settings</summary>
+        <form method="post" class="attn-form">
+            {{ ui.csrf() }}
+            <div class="attn-fields">
+                <label>Registration mode<select name="mode">
+                    {% for mode in mode_options if mode != 'Open employees' or event.visibility == 'Company' %}
+                    <option value="{{ mode }}" {% if registration and registration.mode == mode %}selected{% endif %}>{{ mode }}</option>
+                    {% endfor %}
+                </select></label>
+                <label>Capacity (maximum {{ max_capacity }})<input name="capacity" type="number" min="1" max="{{ max_capacity }}" value="{{ registration.capacity if registration else max_capacity }}" required></label>
+                <label>Deadline (Manila time)<input name="deadline_at" type="datetime-local" max="{{ deadline_default }}" value="{{ deadline_value or deadline_default }}" required></label>
+            </div>
+            <label class="check-label"><input type="checkbox" name="accepting" {% if not registration or registration.accepting %}checked{% endif %}> Accept RSVPs</label>
+            {% if can_manage %}
+            <label class="check-label"><input type="checkbox" name="allow_external" {% if registration and registration.allow_external %}checked{% endif %}> Allow external guests</label>
+            {% endif %}
+            <button class="btn btn-primary" name="action" value="settings">Save registration settings</button>
+        </form>
+    </details>
+</section>
+{% endif %}
+
+{% if registration %}
+<div class="attn-panels">
+{% if registration_open %}
+<section class="panel">
+    <h2>Invite an employee</h2>
+    <form method="post" class="attn-form">{{ ui.csrf() }}
+        <label>Employee's company email<input name="employee_email" type="email" maxlength="180" required></label>
+        <button class="btn btn-secondary" name="action" value="invite-employee">Invite employee</button>
+    </form>
+</section>
+{% endif %}
+{% if can_manage and registration_open and registration.allow_external %}
+<section class="panel">
+    <h2>Invite a guest</h2>
+    <form method="post" class="attn-form">{{ ui.csrf() }}
+        <label>Invitation reference<input name="label" maxlength="100" required placeholder="Partner staff seat"></label>
+        <label>Link expiry (Manila time)<input type="datetime-local" name="expires_at" max="{{ invite_expiry_default }}" value="{{ invite_expiry_default }}" required></label>
+        <button class="btn btn-secondary" name="action" value="invite-guest">Create private invitation</button>
+    </form>
+</section>
+{% endif %}
+{% if registration.allow_external and (registration_open or in_checkin_window) %}
+<section class="panel">
+    <h2>{{ 'Guest walk-in' if in_checkin_window else 'Register a guest' }}</h2>
+    <form method="post" class="attn-form">{{ ui.csrf() }}
+        <label>Guest name<input name="guest_name" maxlength="150" required></label>
+        <label>Organization (optional)<input name="organization" maxlength="150"></label>
+        <button class="btn btn-secondary" name="action" value="{{ 'walk-in' if in_checkin_window else 'add-guest' }}">{{ 'Register and check in' if in_checkin_window else 'Register guest' }}</button>
+    </form>
+</section>
+{% endif %}
+{% if in_checkin_window %}
+<section class="panel">
+    <h2>QR check-in</h2>
+    <form method="post" class="attn-form" data-scan-form>{{ ui.csrf() }}
+        <input type="hidden" name="action" value="scan">
+        <label>Scan or enter attendance code<input name="checkin_code" maxlength="16" pattern="[0-9]{16}" inputmode="numeric" autocomplete="off" required></label>
+        <div class="attn-inline">
+            <button class="btn btn-primary">Check in</button>
+            <button type="button" class="btn btn-secondary" data-open-camera hidden>Use camera</button>
+        </div>
+        <video data-camera-preview aria-label="Camera preview" muted playsinline hidden></video>
+        <p role="status" data-camera-status hidden></p>
+    </form>
+</section>
+{% endif %}
+</div>
+{% endif %}
+
+<section class="panel">
+    <div class="event-section-heading">
+        <h2>Attendance roster</h2>
+        {% if registration and may_edit and counts.waitlisted and counts.registered < capacity %}
+        <form method="post">{{ ui.csrf() }}<button class="btn btn-secondary" name="action" value="promote">Promote waitlist</button></form>
+        {% endif %}
+    </div>
+    <form method="get" class="filters">
+        {{ ui.field('search', 'Find participant') }}
+        <label>Status<select name="status"><option value="">All</option>
+        {% for state in states %}<option value="{{ state }}" {% if request.args.get('status') == state %}selected{% endif %}>{{ state }}</option>{% endfor %}
+        </select></label>
+        <button class="btn btn-secondary">Filter</button>
+        <a href="{{ url_for('event_attendance.manage', event_id=event.id) }}">Clear</a>
+    </form>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Participant</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Check-in</th><th scope="col">Actions</th></tr></thead>
+        <tbody>{% for attendee in page.items %}
+            <tr>
+                <td>{{ attendee.name }}{% if attendee.organization %}<br><small>{{ attendee.organization }}</small>{% endif %}</td>
+                <td>{{ attendee.participant_type }}</td>
+                <td>{{ 'No-show' if counts.finalized and attendee.status == 'Confirmed' and not attendee.checked_in_at else attendee.status }}</td>
+                <td>{% if attendee.checked_in_at %}{{ event_datetime(attendee.checked_in_at) }}<br><small>{{ attendee.checkin_method }}</small>{% else %}—{% endif %}</td>
+                <td>
+                  {% if may_edit and attendee.status != 'Cancelled' %}
+                    {% if in_checkin_window and not attendee.checked_in_at and attendee.status == 'Confirmed' %}
+                      {{ participant_form('check-in', attendee, 'Check in by name') }}
+                    {% endif %}
+                    {% if can_correct and attendee.status == 'Confirmed' %}
+                    <details><summary>{{ 'Undo check-in' if attendee.checked_in_at else 'Correct attendance' }}</summary>
+                    {{ participant_form('undo-check-in' if attendee.checked_in_at else 'correct-present', attendee, 'Save correction', true) }}
+                    </details>
+                    {% endif %}
+                    {% if not attendee.checked_in_at %}
+                    <details><summary>Cancel RSVP</summary>{{ participant_form('cancel', attendee, 'Cancel RSVP', true) }}</details>
+                    {% endif %}
+                  {% else %}—{% endif %}
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5">No participants match these filters.</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {{ ui.paging(page) }}
+</section>
+
+{% if invitations %}
+<section class="panel">
+    <h2>Recent guest invitations</h2>
+    <div class="table-scroll"><table><thead><tr><th scope="col">Reference</th><th scope="col">Expires</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
+    {% for invite in invitations %}
+    <tr>
+        <td>{{ invite.label }}</td><td>{{ event_datetime(invite.expires_at) }}</td>
+        <td>{{ 'Revoked' if invite.revoked_at else ('Expired' if local_time(invite.expires_at) <= now else ('Used' if invite.attendee_id else 'Unused')) }}</td>
+        <td>{% if may_edit and not invite.revoked_at and local_time(invite.expires_at) > now %}
+            <form method="post">{{ ui.csrf() }}
+                <input type="hidden" name="invite_id" value="{{ invite.id }}">
+                <button class="btn btn-secondary" name="action" value="revoke-guest">Revoke link</button>
+            </form>
+        {% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+</section>
+{% endif %}
+
+{% if history %}
+<section class="panel">
+    <h2>Recent attendance history</h2>
+    <ol class="event-history">
+    {% for entry in history %}
+        <li><strong>{{ entry.action|replace('_',' ')|capitalize }}</strong>
+            {% if entry.attendee %} · {{ entry.attendee.name }}{% endif %}
+            <br><small>{{ event_datetime(entry.created_at) }}{% if entry.actor %} · {{ entry.actor.name }}{% endif %}</small>
+            {% if entry.note %}<p>{{ entry.note }}</p>{% endif %}
+        </li>
+    {% endfor %}
+    </ol>
+</section>
+{% endif %}
+{% endblock %}

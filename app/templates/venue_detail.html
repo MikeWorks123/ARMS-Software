@@ -1,0 +1,76 @@
+{% extends "event_base.html" %}
+{% block title %}{{ venue.name }} | RequestHub{% endblock %}
+{% block event_content %}
+<div class="page-heading">
+    <div><h1>{{ venue.name }}</h1><p>{{ venue.kind }} venue{% if not venue.active %}, inactive{% endif %}</p></div>
+    <div class="form-actions">
+        <a class="btn btn-secondary" href="{{ url_for('venues.index') }}">Venue Directory</a>
+        {% if can_view_finance %}<a class="btn btn-secondary" href="{{ url_for('venues.payment',venue_id=venue.id) }}">Payment details</a>{% endif %}
+        {% if can_manage %}<a class="btn btn-primary" href="{{ url_for('venues.edit',venue_id=venue.id) }}">Edit venue</a>{% endif %}
+    </div>
+</div>
+<div class="event-detail-grid">
+    <section class="panel">
+        <h2>Location and access</h2>
+        <p>{{ venue.address }}{% if venue.map_url %} <a href="{{ venue.map_url }}" rel="noopener noreferrer">Open map</a>{% endif %}</p>
+        <dl class="event-facts">
+            <dt>Maximum capacity</dt><dd>{{ venue.capacity }} people</dd>
+            {% if venue.accessibility %}<dt>Accessibility</dt><dd>{{ venue.accessibility }}</dd>{% endif %}
+            {% if venue.parking_and_loading %}<dt>Parking and loading</dt><dd>{{ venue.parking_and_loading }}</dd>{% endif %}
+            {% if venue.contact_name or venue.contact_email or venue.contact_phone %}
+            <dt>Booking contact</dt><dd>
+                {% if venue.contact_name %}{{ venue.contact_name }}<br>{% endif %}
+                {% if venue.contact_email %}<a href="mailto:{{ venue.contact_email }}">{{ venue.contact_email }}</a><br>{% endif %}
+                {% if venue.contact_phone %}{{ venue.contact_phone }}{% endif %}
+            </dd>
+            {% endif %}
+        </dl>
+    </section>
+    <section class="panel">
+        <h2>Booking conditions</h2>
+        <dl class="event-facts">
+            <dt>Booking hours (Manila)</dt>
+            <dd>{% if venue.opens_at %}{{ venue.opens_at.strftime('%H:%M') }} to {{ venue.closes_at.strftime('%H:%M') }}{% else %}No fixed hours listed{% endif %}</dd>
+            <dt>Minimum setup and teardown</dt><dd>{{ venue.setup_minutes }} min setup, {{ venue.teardown_minutes }} min teardown</dd>
+            <dt>Rental fee</dt><dd>₱{{ '{:,.2f}'.format(venue.rental_fee) }}</dd>
+            {% if venue.payment_terms %}<dt>Payment terms</dt><dd>{{ venue.payment_terms }}</dd>{% endif %}
+            {% if venue.cancellation_terms %}<dt>Cancellation terms</dt><dd>{{ venue.cancellation_terms }}</dd>{% endif %}
+        </dl>
+    </section>
+</div>
+{% set active_rooms = venue.spaces|selectattr('active')|list %}
+{% if active_rooms %}
+<section class="panel"><h2>Rooms and halls</h2>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Room</th><th scope="col">Capacity</th><th scope="col">Seating layout</th></tr></thead>
+        <tbody>{% for room in active_rooms %}
+        <tr><th scope="row">{{ room.name }}</th><td>{{ room.capacity }}</td><td>{{ room.layout or '—' }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+</section>
+{% endif %}
+<section class="panel"><h2>Venue-provided items</h2>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Item</th><th scope="col">Quantity</th><th scope="col">Scope</th><th scope="col">Charge</th><th scope="col">Confirmation</th></tr></thead>
+        <tbody>
+        {% for item in venue.resources if item.active and (not item.space or item.space.active) %}
+        <tr>
+            <th scope="row">{{ item.name }}</th><td>{{ item.quantity }} {{ item.unit }}</td><td>{{ item.space.name if item.space else 'Shared venue stock' }}</td>
+            <td>{% if item.included %}Included{% else %}₱{{ '{:,.2f}'.format(item.extra_fee) }} per unit{% endif %}</td>
+            <td>{{ 'Required' if item.requires_confirmation or venue.kind == 'External' else 'Included with booking' if item.included else 'Admin approval' }}</td>
+        </tr>
+        {% else %}<tr><td colspan="5">No venue items are listed.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% if blackouts %}
+<section class="panel"><h2>Scheduled closures and restrictions</h2>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">From (Manila)</th><th scope="col">Until (Manila)</th><th scope="col">Scope</th></tr></thead>
+        <tbody>{% for block in blackouts %}
+        <tr><td>{{ event_datetime(block.starts_at) }}</td><td>{{ event_datetime(block.ends_at) }}</td><td>{{ block.space.name if block.space else 'Entire venue' }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+</section>
+{% endif %}
+{% endblock %}

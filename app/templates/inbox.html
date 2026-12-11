@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% import "list_controls.html" as ui with context %}
+{% import 'custom_controls.html' as custom with context %}
 {% block content %}
+{% set fields = custom_table('requests',page.items|map(attribute='item')|list) %}
 <h1>Waiting for my approval</h1>
 <section class="panel">
-    <form class="filters">{{ ui.field('search','Reference or title') }}{{ ui.filters_end() }}</form>
+    {{ custom.link(fields) }}
+    <form class="filters">{{ ui.field('search','Reference or title') }}{{ custom.filters(fields) }}{{ ui.filters_end() }}</form>
     <div class="table-scroll">
         <table>
             <tr>
@@ -11,7 +14,7 @@
                 <th>Title</th>
                 <th>Requester</th>
                 <th>Stage</th>
-                <th>Waiting since (UTC)</th>
+                <th>Waiting since (UTC)</th>{{ custom.headers(fields) }}
             </tr>
             {% for s in page.items %}
             <tr>
@@ -20,11 +23,11 @@
                 <td>{{ s.item.title }}</td>
                 <td>{{ s.item.requester.name }}</td>
                 <td>{{ s.stage }}</td>
-                <td>{{ s.waiting_since|utcstamp }}</td>
+                <td>{{ s.waiting_since|utcstamp }}</td>{{ custom.cells(fields,s.item) }}
             </tr>
             {% else %}
             <tr>
-                <td colspan="5">No requests are waiting for your approval.</td>
+                <td colspan="{{ 5 + fields.columns|length }}">No requests are waiting for your approval.</td>
             </tr>
             {% endfor %}</table>
     </div>{{ ui.paging(page) }}</section>

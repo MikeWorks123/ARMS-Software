@@ -5,6 +5,7 @@ from sqlalchemy import func
 from app.models import InventoryItem, User, Vehicle
 from app.services.access import allowed, require
 from app.services.listing import search
+from app.services.custom_fields import filter_records
 
 
 def inventory_listing():
@@ -28,7 +29,7 @@ def inventory_listing():
         query = query.filter(InventoryItem.is_active.is_(True), available > 0)
     orders = {"name_desc": InventoryItem.name.desc(), "stock": available.asc()}
     order = orders.get(request.args.get("order"), InventoryItem.name.asc())
-    return query.order_by(order, InventoryItem.id)
+    return filter_records('inventory', query).order_by(order, InventoryItem.id)
 
 
 def vehicles_listing():
@@ -42,7 +43,7 @@ def vehicles_listing():
         query = query.filter(Vehicle.capacity >= seats)
     orders = {"name": Vehicle.vehicle_name.asc(), "capacity": Vehicle.capacity.desc()}
     order = orders.get(request.args.get("order"), Vehicle.plate_number.asc())
-    return query.order_by(order, Vehicle.id)
+    return filter_records('vehicles', query).order_by(order, Vehicle.id)
 
 
 def users_listing():
@@ -54,4 +55,4 @@ def users_listing():
     active = request.args.get("active")
     if active in ("1", "0"):
         query = query.filter_by(is_active=active == "1")
-    return query.order_by(User.name, User.id)
+    return filter_records('users', query).order_by(User.name, User.id)

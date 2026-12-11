@@ -16,13 +16,16 @@ from app.models import (
     VehicleRequest,
 )
 from app.portal import amount
-from app.fleet_ops import validate_driver_reschedule, verify_dispatch_handover
+from app.fleet_ops import (
+    fleet_maintenance_hold, record_vehicle_closeout, validate_driver_reschedule, verify_dispatch_checkout,
+)
 from app.review_support_models import ReviewCoverageState
 from app.requests.validation import positive_integer, text_field, vehicle_window
 from app.services.access import ADMIN, DUTIES, allowed, eligible_steps, require
 from app.services.catalog_listing import users_listing
 from app.services.events import notify, record
 from app.services.listing import paginate, search
+from app.services.custom_fields import filter_records, form_values, save_values
 from app.services.reviews import decide, start_review
 from app.services.stock_service import issue_pickup, settle_supplies
 from app.services.vehicle_service import BOOKED_STATUSES, select_vehicle
@@ -104,6 +107,9 @@ def people():
                     target.is_active = active
                 target.role, target.duty, target.department_id = role, duty, dep
                 db.session.flush()
+                changed = save_values('users', target, form_values('users', form))
+                if changed:
+                    record('CUSTOM_FIELDS_UPDATED', f'User #{target.id} · {len(changed)} fields.')
                 reason = text_field(
                     form.get("reason") or ("Account created" if action == "create" else ""), "a reason", 300
                 )
@@ -177,6 +183,8 @@ def rules():
                     True,
                 )
             db.session.flush()
+            if not f.get('rule_id'):
+                save_values('approval_rules', rule, form_values('approval_rules', f))
             record(
                 "ROUTE_CHANGED",
                 f"Rule #{rule.id} {rule.request_type}, stage {rule.stage}, approver {rule.approver_email or rule.approver_role}, minimum {rule.minimum_cost}, active {rule.is_active}",
@@ -191,7 +199,7 @@ def rules():
         return redirect(url_for("operations.rules"))
     return render_template(
         "rules.html",
-        rules=ApprovalRule.query.order_by(ApprovalRule.request_type, ApprovalRule.stage).all(),
+        rules=filter_records('approval_rules', ApprovalRule.query).order_by(ApprovalRule.request_type, ApprovalRule.stage).all(),
         departments=Department.query.order_by(Department.name).all(),
         duties=DUTIES,
     )
@@ -201,6 +209,7 @@ def rules():
 @login_required
 def inbox():
     query = search(eligible_steps(current_user), ServiceRequest.reference_no, ServiceRequest.title)
+    query = filter_records("requests", query)
     return render_template(
         "inbox.html", page=paginate(query.order_by(ReviewStep.waiting_since, ReviewStep.id))
     )
@@ -293,13 +302,22 @@ def request_action(key, action):
     except ValueError as exc:
         db.session.rollback()
         flash(str(exc), "error")
+        if action == "return":
+            from app.requests.routes import track_request
+            return track_request(key), 422
     return redirect(url_for("requests_bp.track_request", request_id=key))
 
 
 def handle_handover(item, action, f):
-    require("supplies" if action == "pickup" else "fleet")
+    if action == "return":
+        require("admin")
+    else:
+        require("supplies" if action == "pickup" else "fleet")
     if f.get("version", type=int) != len(item.handovers):
         raise ValueError("This handover changed. Refresh before recording another entry.")
+    if action == "return":
+        record_vehicle_closeout(item, f)
+        return
     person = text_field(f.get("person"), "the recipient or driver", 150)
     event = Handover(request_id=item.id, actor_id=current_user.id, person=person)
     if action == "pickup":
@@ -319,45 +337,34 @@ def handle_handover(item, action, f):
         total = sum(row.quantity for row in item.supplies_details.items)
         item.status = "Completed" if prior + qty == total else "In Progress"
     else:
-        require("fleet")
-        expected = "Approved" if action == "checkout" else "In Progress"
-        if not item.vehicle_details or item.status != expected:
-            raise ValueError("Trip is not ready for this action.")
+        if not item.vehicle_details or item.status != "Approved":
+            raise ValueError("Trip is not ready for checkout.")
         mileage = int(f.get("mileage", ""))
         condition = text_field(f.get("condition"), "vehicle condition", 500)
         if not 0 <= mileage <= 2147483647:
             raise ValueError("Enter a valid odometer reading.")
-        if action == "return":
-            checkout = next((h for h in item.handovers if h.kind == "Checkout"), None)
-            if not checkout or mileage < checkout.mileage:
-                raise ValueError("Return mileage must be at least the checkout mileage.")
-        else:
-            vehicle = (
-                Vehicle.query.filter_by(id=item.vehicle_details.vehicle_id).with_for_update().one_or_none()
-            )
-            if not vehicle or not vehicle.is_active:
-                raise ValueError("Vehicle is out of service or unassigned.")
-            occupied = (
-                VehicleRequest.query.join(ServiceRequest)
-                .filter(VehicleRequest.vehicle_id == vehicle.id, ServiceRequest.status == "In Progress")
-                .first()
-            )
-            if MaintenanceWindow.query.filter(
-                MaintenanceWindow.vehicle_id == vehicle.id,
-                MaintenanceWindow.start <= db.func.now(),
-                MaintenanceWindow.end > db.func.now(),
-            ).first():
-                raise ValueError("Vehicle is currently under maintenance.")
-            if occupied:
-                raise ValueError("This vehicle is still checked out.")
-        person = verify_dispatch_handover(item, action, mileage, person)
-        event.person = person
-        event.kind, event.mileage, event.condition = (
-            ("Checkout" if action == "checkout" else "Return"),
-            mileage,
-            condition,
+        vehicle = Vehicle.query.filter_by(id=item.vehicle_details.vehicle_id).with_for_update().one_or_none()
+        if not vehicle or not vehicle.is_active:
+            raise ValueError("Vehicle is out of service or unassigned.")
+        if fleet_maintenance_hold(vehicle.id):
+            raise ValueError("Vehicle is under maintenance. Clear the hold or reschedule this trip.")
+        occupied = (
+            VehicleRequest.query.join(ServiceRequest)
+            .filter(VehicleRequest.vehicle_id == vehicle.id, ServiceRequest.status == "In Progress")
+            .first()
         )
-        item.status = "In Progress" if action == "checkout" else "Completed"
+        if MaintenanceWindow.query.filter(
+            MaintenanceWindow.vehicle_id == vehicle.id,
+            MaintenanceWindow.start <= db.func.now(),
+            MaintenanceWindow.end > db.func.now(),
+        ).first():
+            raise ValueError("Vehicle is currently under maintenance.")
+        if occupied:
+            raise ValueError("This vehicle is still checked out.")
+        person = verify_dispatch_checkout(item, mileage, person)
+        event.person = person
+        event.kind, event.mileage, event.condition = "Checkout", mileage, condition
+        item.status = "In Progress"
     db.session.add(event)
     record(
         "HANDOVER_" + event.kind.upper(),

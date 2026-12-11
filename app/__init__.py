@@ -84,6 +84,24 @@ def create_app(overrides=None):
     app.register_blueprint(admin, url_prefix="/admin")
     from app.admin_analytics import admin_analytics
     app.register_blueprint(admin_analytics)
+    from app.custom_columns import custom_columns
+    from app.services.custom_fields import can_edit_record, definitions, record_key, stored_values, table_data
+    app.register_blueprint(custom_columns)
+    from app.inventory_units import inventory_units
+    app.register_blueprint(inventory_units)
+    from app.event_reporting import events
+    from app.event_inventory import event_inventory
+    from app.event_attendance import event_attendance
+    from app.event_expense_views import event_expense
+    from app.venues import venues
+    app.register_blueprint(events)
+    app.register_blueprint(event_inventory)
+    app.register_blueprint(event_attendance)
+    app.register_blueprint(event_expense)
+    app.register_blueprint(venues)
+    app.jinja_env.globals.update(custom_table=table_data, custom_key=record_key,
+                                 can_edit_custom=can_edit_record, custom_definitions=definitions,
+                                 custom_values=stored_values)
     app.register_blueprint(callbacks, url_prefix="/integrations")
 
     @app.get("/")

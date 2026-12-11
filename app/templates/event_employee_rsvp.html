@@ -1,0 +1,33 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Employee Registration | RequestHub{% endblock %}
+{% block event_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/event_attendance.css') }}">{% endblock %}
+{% block event_content %}
+<header class="page-heading">
+    <div><p class="event-reference">{{ event.reference_no }}</p><h1>{{ event.name }}</h1></div>
+    {% if is_staff %}<a class="btn btn-secondary" href="{{ url_for('event_attendance.manage', event_id=event.id) }}">Manage attendance</a>{% endif %}
+</header>
+<section class="panel form-panel">
+    <h2>Employee registration</h2>
+    <dl class="event-facts">
+        <div><dt>Starts</dt><dd>{{ event_datetime(event.starts_at) }}</dd></div>
+        <div><dt>Ends</dt><dd>{{ event_datetime(event.ends_at) }}</dd></div>
+        <div><dt>Venue</dt><dd>{{ event.venue }}{% if event.venue_address %}<br>{{ event.venue_address }}{% endif %}</dd></div>
+        <div><dt>RSVP</dt><dd>{{ attendee.status if attendee else 'Not registered' }}</dd></div>
+    </dl>
+    {% if attendee and attendee.status == 'Waitlisted' %}
+    <p>The available seats are full. Check this page for your updated status.</p>
+    {% endif %}
+    {% if opened %}
+    <form method="post">
+        {{ ui.csrf() }}
+        {% if attendee and attendee.status in ('Confirmed','Waitlisted') %}
+          {% if not attendee.checked_in_at %}<button class="btn btn-secondary" name="action" value="cancel">Cancel RSVP</button>{% endif %}
+        {% else %}
+          <button class="btn btn-primary" name="action" value="register">Register employee</button>
+        {% endif %}
+    </form>
+    {% else %}<p>Registration is closed.</p>{% endif %}
+    {% include "event_attendance_pass.html" %}
+</section>
+{% endblock %}

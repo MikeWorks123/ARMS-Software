@@ -1,0 +1,133 @@
+{% set inventory_controls = event_inventory_context(event) %}
+{% set item_lines = event.inventory_lines|selectattr('active')|list %}
+{% macro inventory_post(line, action) %}{{ url_for('event_inventory.line_action', event_id=event.id, line_id=line.id, action=action) }}{% endmacro %}
+<section class="panel" id="event-inventory">
+    <div class="page-heading">
+        <h2>Inventory and wishlist</h2>
+        {% if inventory_controls.can_supply and item_lines %}
+        <form method="post" action="{{ url_for('event_inventory.allocate', event_id=event.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-primary">Allocate available stock</button>
+        </form>
+        {% endif %}
+    </div>
+    {% if item_lines %}
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr><th scope="col">Item</th><th scope="col">Requested</th><th scope="col">Reserved</th>
+                    <th scope="col">Picked up</th><th scope="col">Returned or written off</th><th scope="col">Wishlist</th>
+                    {% if inventory_controls.can_check_in %}<th scope="col">Actions</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+            {% for line in item_lines %}
+                <tr>
+                    <th scope="row">
+                        {{ line.description }}{% if line.unit %} · {{ line.unit }}{% endif %}
+                        {% if line.essential %}<div><span class="badge">Essential</span></div>{% endif %}
+                        {% if line.reusable %}<div>Reusable · {{ line.outstanding }} outstanding</div>{% endif %}
+                    </th>
+                    <td>{{ line.quantity }}</td>
+                    <td>{{ line.reserved }}</td>
+                    <td>{{ line.issued }}</td>
+                    <td>{% if line.reusable %}{{ line.returned }} returned · {{ line.written_off }} written off{% else %}—{% endif %}</td>
+                    <td>
+                        {% if line.wishlist %}
+                        <div>{{ line.wishlist.status }}{% if line.wishlist.status in ['Pending Manager', 'Approved', 'Sourcing'] %} · {{ line.wishlist.quantity }}{% endif %}</div>
+                        {% if line.wishlist.expected_on %}<div>Expected {{ line.wishlist.expected_on }}</div>{% endif %}
+                        {% if line.wishlist.purchase_order %}
+                            <div>
+                            {% if inventory_controls.can_supply %}
+                                <a href="{{ url_for('stock.order_detail', key=line.wishlist.purchase_order_id) }}">{{ line.wishlist.purchase_order.reference }}</a>
+                            {% else %}
+                                {{ line.wishlist.purchase_order.reference }}
+                            {% endif %}
+                            · {{ line.wishlist.purchase_order.status }}
+                            </div>
+                        {% endif %}
+                        {% if line.wishlist.note %}<div>{{ line.wishlist.note }}</div>{% endif %}
+                        {% else %}
+                        <span>—</span>
+                        {% endif %}
+                    </td>
+                    {% if inventory_controls.can_check_in %}
+                    <td>
+                        {% if inventory_controls.can_supply and line.reserved %}
+                        <details>
+                            <summary>Pickup or release</summary>
+                            <form method="post" action="{{ inventory_post(line, 'pickup') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <label>Pickup quantity<input type="number" name="quantity" min="1" max="{{ line.reserved }}" required></label>
+                                <button class="btn btn-secondary">Record pickup</button>
+                            </form>
+                            <form method="post" action="{{ inventory_post(line, 'release') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <label>Reason<input name="note" maxlength="250" required></label>
+                                <button class="btn btn-secondary">Release reservation</button>
+                            </form>
+                        </details>
+                        {% endif %}
+                        {% if line.outstanding %}
+                        <details>
+                            <summary>Return or write off</summary>
+                            <form method="post" action="{{ inventory_post(line, 'return') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <label>Quantity<input type="number" name="quantity" min="1" max="{{ line.outstanding }}" required></label>
+                                <label>Condition notes<input name="note" maxlength="250" placeholder="Optional"></label>
+                                <button class="btn btn-secondary">Record return</button>
+                                <button class="btn btn-secondary" formaction="{{ inventory_post(line, 'write_off') }}">Write off</button>
+                            </form>
+                        </details>
+                        {% endif %}
+                        {% if inventory_controls.can_review and line.wishlist and line.wishlist.status == 'Pending Manager' %}
+                        <details>
+                            <summary>Review wishlist</summary>
+                            <form method="post" action="{{ inventory_post(line, 'approve') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <label>Decision note<input name="note" maxlength="500"></label>
+                                <button class="btn btn-secondary">Approve wishlist item</button>
+                                <button class="btn btn-secondary" formaction="{{ inventory_post(line, 'decline') }}">Decline</button>
+                            </form>
+                        </details>
+                        {% endif %}
+                        {% if inventory_controls.can_supply and line.wishlist and line.wishlist.status in ['Approved', 'Sourcing'] %}
+                        <details>
+                            <summary>Update sourcing</summary>
+                            <form method="post" action="{{ inventory_post(line, 'source') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                {% if not line.reserved and not line.issued %}
+                                <label>Match to inventory
+                                    <select name="substitute">
+                                        <option value="">{{ 'Keep current item' if line.inventory_id else 'Select when identified' }}</option>
+                                        {% for item in inventory_controls.items %}
+                                        <option value="{{ item.id }}">{{ item.name }} · {{ item.available_quantity }} {{ item.unit or 'pcs' }} available</option>
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                                {% endif %}
+                                <label>Purchase order
+                                    <select name="purchase_order">
+                                        <option value="">No purchase order</option>
+                                        {% for order in inventory_controls.orders %}
+                                        <option value="{{ order.id }}" {% if line.wishlist.purchase_order_id == order.id %}selected{% endif %}>{{ order.reference }} · {{ order.status }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                                <label>Expected stock date<input type="date" name="expected_on" value="{{ line.wishlist.expected_on or '' }}"></label>
+                                <label>Sourcing notes<input name="note" maxlength="500" value="{{ line.wishlist.note or '' }}"></label>
+                                <button class="btn btn-secondary">Save sourcing</button>
+                            </form>
+                        </details>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p>This event has no inventory requests.</p>
+    {% endif %}
+</section>

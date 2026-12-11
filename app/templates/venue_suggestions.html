@@ -1,0 +1,50 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% block title %}Venue suggestions | RequestHub{% endblock %}
+{% block event_content %}
+<div class="page-heading"><h1>Venue suggestions</h1><a class="btn btn-secondary" href="{{ url_for('venues.index') }}">Venue Directory</a></div>
+<section class="panel">
+    <form class="filters" method="get">
+        {{ ui.field('q','Find suggestion') }}
+        {{ ui.choices('status','Status',[('Submitted','Submitted'),('Registered','Registered'),('Declined','Declined')]) }}
+        {{ ui.filters_end() }}
+    </form>
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Venue</th><th scope="col">Submitted by</th><th scope="col">Status</th><th scope="col">Decision</th></tr></thead>
+        <tbody>{% for entry in page.items %}
+        <tr>
+            <th scope="row">{{ entry.name }}<br><small>{{ entry.kind }}, {{ entry.address }}</small>{% if entry.note %}<p>{{ entry.note }}</p>{% endif %}</th>
+            <td>{{ entry.requester.name }}</td><td>{{ entry.status }}</td>
+            <td>
+                {% if entry.status == 'Submitted' %}
+                <a class="btn btn-secondary" href="{{ url_for('venues.create',suggestion=entry.id) }}">Register suggested venue</a>
+                {% if existing %}
+                <details><summary>Link existing venue</summary>
+                    <form method="post" action="{{ url_for('venues.review_suggestion',suggestion_id=entry.id) }}">
+                        {{ ui.csrf() }}<input type="hidden" name="action" value="link">
+                        <label>Registered venue<select name="venue_id" required><option value="">Choose venue</option>
+                            {% for venue in existing %}<option value="{{ venue.id }}">{{ venue.name }}</option>{% endfor %}
+                        </select></label>
+                        <label>Decision note (optional)<input name="note" maxlength="500"></label>
+                        <button class="btn btn-primary">Link existing venue</button>
+                    </form>
+                </details>
+                {% endif %}
+                <details><summary>Decline suggestion</summary>
+                    <form method="post" action="{{ url_for('venues.review_suggestion',suggestion_id=entry.id) }}">
+                        {{ ui.csrf() }}<input type="hidden" name="action" value="decline">
+                        <label>Reason<input name="note" maxlength="500" required></label>
+                        <button class="btn btn-secondary">Decline suggestion</button>
+                    </form>
+                </details>
+                {% else %}
+                {% if entry.venue %}<a href="{{ url_for('venues.detail',venue_id=entry.venue_id) }}">{{ entry.venue.name }}</a><br>{% endif %}
+                {{ entry.decision_note or '—' }}
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}<tr><td colspan="4">No suggestions match these filters.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {{ ui.paging(page) }}
+</section>
+{% endblock %}

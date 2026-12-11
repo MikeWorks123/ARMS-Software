@@ -1,0 +1,245 @@
+{% extends "event_base.html" %}
+{% import "list_controls.html" as ui with context %}
+{% import "event_status.html" as status %}
+{% block title %}{{ event.reference_no }} | RequestHub{% endblock %}
+{% macro action_form(action, title, button, required_note=false, cost_field=none) %}
+<form class="event-action-form" method="post" action="{{ url_for('events.action', event_id=event.id, action=action) }}">
+    {{ ui.csrf() }}
+    {% if cost_field == 'budget_approved' %}
+    <label>Approved budget (PHP)<input type="number" name="budget_approved" min="0" step="0.01" value="{{ event.budget_estimate if event.budget_estimate is not none else '' }}"></label>
+    {% elif cost_field == 'actual_cost' %}
+    <label>Actual cost (PHP)<input type="number" name="actual_cost" min="0" step="0.01" value="{{ event.actual_cost if event.actual_cost is not none else '' }}"></label>
+    {% endif %}
+    <label>{{ title }}<textarea name="note" rows="2" maxlength="2000" {% if required_note %}required{% endif %}></textarea></label>
+    <button class="btn {{ 'btn-primary' if action in ('approve', 'close') else 'btn-secondary' }}">{{ button }}</button>
+</form>
+{% endmacro %}
+{% block event_content %}
+<div class="page-heading event-workspace-heading">
+    <div>
+        <p class="event-reference">{{ event.reference_no }}{% if event.department %} · {{ event.department.name }}{% endif %}</p>
+        <h1>{{ event.name }}</h1>
+        <div class="event-badges">
+            {{ status.badge(event.status) }}
+            {% if readiness_label and readiness_label != event.status %}{{ status.badge(readiness_label) }}{% endif %}
+        </div>
+    </div>
+    {% if permissions.revise %}<a class="btn btn-secondary" href="{{ url_for('events.edit', event_id=event.id) }}">Edit event</a>{% endif %}
+</div>
+<nav class="form-actions" aria-label="Event sections">
+    {% if attendance_staff %}<a class="btn btn-secondary" href="{{ url_for('event_attendance.manage', event_id=event.id) }}">Registration &amp; Attendance</a>{% endif %}
+    {% if own_registration or can_self_register %}<a class="btn btn-secondary" href="{{ url_for('event_attendance.employee_rsvp', event_id=event.id) }}">{{ 'My registration' if own_registration else 'Register for event' }}</a>{% endif %}
+    {% if finance_viewer %}
+    <a class="btn btn-secondary" href="{{ url_for('event_expense.index', event_id=event.id) }}">Budget &amp; Expenses</a>
+    <a class="btn btn-secondary" href="{{ url_for('event_expense.closeout', event_id=event.id) }}">Closeout report</a>
+    {% endif %}
+</nav>
+{% if permissions.confirm_venue %}
+<div class="event-workspace-callout">
+    <div>
+        {% if event.venue_needs %}
+        <strong>Venue and supply quantities need confirmation</strong>
+        <p>Record the booking and the quantities the venue will supply before allocating stock.</p>
+        {% else %}
+        <strong>Venue booking needs confirmation</strong>
+        <p>Record the provider’s confirmation before moving on to event fulfillment.</p>
+        {% endif %}
+    </div>
+    <a class="btn btn-primary" href="#event-venue-confirmation">Review venue booking</a>
+</div>
+{% elif permissions.review %}
+<div class="event-workspace-callout">
+    <strong>This event is waiting for your approval decision.</strong>
+    <a class="btn btn-primary" href="#event-review-actions">Review event</a>
+</div>
+{% endif %}
+{% set inventory_lines = event.inventory_lines|selectattr('active')|list %}
+<div class="event-workspace-summary">
+    <section class="panel" aria-label="Schedule">
+        <span class="event-workspace-label">Schedule</span>
+        <strong class="event-workspace-value">{{ event_datetime(event.starts_at) }}</strong>
+        <p>Ends {{ event_datetime(event.ends_at) }} (Manila)</p>
+    </section>
+    <section class="panel" aria-label="Venue">
+        <span class="event-workspace-label">Venue</span>
+        <strong class="event-workspace-value">{% if event.venue_id %}<a href="{{ url_for('venues.detail', venue_id=event.venue_id) }}">{{ event.venue }}</a>{% else %}{{ event.venue }}{% endif %}</strong>
+        <p>{{ event.expected_attendance }} expected attendees{% if event.venue_address %} · {{ event.venue_address }}{% endif %}</p>
+    </section>
+    <section class="panel" aria-label="Inventory">
+        <span class="event-workspace-label">Inventory</span>
+        <strong class="event-workspace-value">
+            {% if event.venue_pending and event.venue_needs %}Venue quantities pending
+            {% elif inventory_lines %}{{ inventory_lines|length }} {{ 'item' if inventory_lines|length == 1 else 'items' }} requested
+            {% else %}No Admin stock requested{% endif %}
+        </strong>
+        {% if inventory_lines %}<p><a href="#event-inventory">View inventory and wishlist</a></p>{% endif %}
+    </section>
+</div>
+<div class="event-detail-grid">
+    <section class="panel">
+        <h2>Event details</h2>
+        <p class="event-purpose">{{ event.purpose }}</p>
+        <dl class="event-facts">
+            <div><dt>Setup</dt><dd>{{ event.setup_minutes }} minutes</dd></div>
+            <div><dt>Teardown</dt><dd>{{ event.teardown_minutes }} minutes</dd></div>
+            <div><dt>Organizer</dt><dd>{{ event.requester.name if event.requester else '—' }}</dd></div>
+            <div><dt>Department</dt><dd>{{ event.department.name if event.department else '—' }}</dd></div>
+            <div><dt>Department approver</dt><dd>{{ event.department_approver.name if event.department_approver else 'Unassigned' }}</dd></div>
+            <div><dt>Admin coordinator</dt><dd>{{ event.assignee.name if event.assignee else 'Unassigned' }}</dd></div>
+            <div><dt>Calendar visibility</dt><dd>{{ event.visibility }}</dd></div>
+            <div><dt>Next action due</dt><dd>{{ event_datetime(event.due_at) }}</dd></div>
+        </dl>
+        {% set other_flags = attention_flags|reject('equalto', readiness_label)|list %}
+        {% if other_flags %}
+        <ul class="event-attention">
+            {% for flag in other_flags %}<li>{{ flag }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        {% if event.override_reason %}<p class="event-form-note"><strong>Readiness exception</strong><br>{{ event.override_reason }}</p>{% endif %}
+    </section>
+    <section class="panel" id="event-review-actions">
+        <h2>Approval and actions</h2>
+        {% if permissions.review %}
+        {{ action_form('approve', 'Approval notes (optional)', 'Approve', cost_field='budget_approved' if event.status == 'Pending Admin' and not structured_budget else none) }}
+        <details><summary>Return for revision</summary>{{ action_form('return', 'Reason for revision', 'Return for revision', true) }}</details>
+        <details><summary>Reject request</summary>{{ action_form('reject', 'Rejection reason', 'Reject request', true) }}</details>
+        {% endif %}
+        {% if permissions.assign %}
+        <details><summary>Assign coordinator</summary>
+            <form class="event-action-form" method="post" action="{{ url_for('events.action', event_id=event.id, action='assign') }}">
+                {{ ui.csrf() }}
+                <label>Admin coordinator<select name="assignee_id" required>
+                    <option value="">Choose a coordinator</option>
+                    {% for user in assignees|default([]) %}<option value="{{ user.id }}" {% if user.id == event.assignee_id %}selected{% endif %}>{{ user.name }}</option>{% endfor %}
+                </select></label>
+                <button class="btn btn-secondary">Assign</button>
+            </form>
+        </details>
+        {% endif %}
+        {% if permissions.override and readiness_label in ('Essential items pending', 'Ready with exception') %}
+        <details><summary>Allow readiness exception</summary>{{ action_form('override', 'Reason and contingency plan', 'Allow exception', true) }}</details>
+        {% endif %}
+        {% if permissions.close %}
+        <a class="btn btn-primary" href="{{ url_for('event_expense.closeout', event_id=event.id) }}">Close event</a>
+        {% endif %}
+        {% if permissions.cancel %}
+        <details><summary>Cancel event</summary>{{ action_form('cancel', 'Cancellation reason', 'Cancel event', true) }}</details>
+        {% endif %}
+        {% if not (permissions.review or permissions.assign or (permissions.override and readiness_label in ('Essential items pending', 'Ready with exception')) or permissions.close or permissions.cancel) %}
+        <p>No action is currently assigned to you.</p>
+        {% endif %}
+    </section>
+</div>
+{% if event.venue_id %}
+<section class="panel event-detail-section event-venues-action" id="event-venue-confirmation">
+    <h2>Venue booking and supplies</h2>
+    {% if event.venue_confirmed_at %}
+    <p>Venue confirmed {{ event_datetime(event.venue_confirmed_at) }}.</p>
+    {% if event.venue_confirmation_note %}<p>{{ event.venue_confirmation_note }}</p>{% endif %}
+    {% elif event.status not in ('Cancelled', 'Rejected', 'Closed') %}
+    <p>Venue confirmation pending. Inventory allocation opens after Admin records the confirmed booking and supplied quantities.</p>
+    {% endif %}
+    {% if event.venue_needs %}
+    <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Item</th><th scope="col">Total needed</th><th scope="col">Venue can provide</th>
+            <th scope="col">Venue confirmed</th><th scope="col">Admin Inventory</th></tr></thead>
+        <tbody>{% for need in event.venue_needs %}
+            <tr><td>{{ need.description }}{% if need.includes_paid_items %} <small>Extra fees may apply</small>{% endif %}</td>
+                <td>{{ need.requested_quantity }} {{ need.unit }}</td><td>{{ need.venue_limit }} {{ need.unit }}</td>
+                <td>{{ need.confirmed_quantity if need.confirmed_quantity is not none else 'Pending' }}</td>
+                <td>{{ (need.requested_quantity - need.confirmed_quantity) if need.confirmed_quantity is not none else 'Pending' }}</td>
+            </tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    {% if permissions.confirm_venue %}
+    <form method="post" class="event-action-form" action="{{ url_for('events.action', event_id=event.id, action='confirm-venue') }}">
+        {{ ui.csrf() }}
+        {% for need in event.venue_needs %}
+        <label>Confirmed {{ need.description }} ({{ need.unit }})<input type="number" min="0" max="{{ need.venue_limit }}"
+            name="venue_quantity_{{ need.id }}" required></label>
+        {% endfor %}
+        <label>Booking or supplier confirmation details{% if event.venue_kind != 'External' %} (optional){% endif %}
+            <textarea name="note" rows="2" maxlength="500" {% if event.venue_kind == 'External' %}required{% endif %}></textarea>
+        </label>
+        <button class="btn btn-primary">Confirm venue and supplies</button>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
+{% include "event_inventory.html" %}
+{% if permissions.finance %}
+<section class="panel event-detail-section">
+    <h2>Event budget</h2>
+    <dl class="event-facts">
+        <div><dt>Estimated</dt><dd>{{ 'PHP {:,.2f}'.format(event.budget_estimate) if event.budget_estimate is not none else '—' }}</dd></div>
+        <div><dt>Approved</dt><dd>{{ 'PHP {:,.2f}'.format(event.budget_approved) if event.budget_approved is not none else '—' }}</dd></div>
+        <div><dt>Actual</dt><dd>{{ 'PHP {:,.2f}'.format(event.actual_cost) if event.actual_cost is not none else '—' }}</dd></div>
+        <div><dt>Cost center</dt><dd>{{ event.cost_center.name if event.cost_center else '—' }}</dd></div>
+    </dl>
+    {% if event.budget_approved is not none and event.budget_estimate is not none and event.budget_estimate > event.budget_approved %}
+    <p class="event-form-note">The estimated cost exceeds the approved budget.</p>
+    {% endif %}
+    {% if event.budget_approved is not none and event.actual_cost is not none and event.actual_cost > event.budget_approved %}
+    <p class="event-form-note">The actual cost exceeded the approved budget.</p>
+    {% endif %}
+</section>
+{% endif %}
+<div class="event-detail-grid event-detail-section">
+    <section class="panel">
+        <h2>Checklist</h2>
+        <ul class="event-tasks">
+            {% for task in event.tasks %}
+            <li>
+                <div>
+                    <strong>{{ task.title }}</strong><br>
+                    <small>{{ task.assignee.name if task.assignee else 'Unassigned' }}{% if task.due_at %} · Due {{ event_datetime(task.due_at) }}{% endif %}</small>
+                </div>
+                {% if permissions.tasks %}
+                <form method="post" action="{{ url_for('events.action', event_id=event.id, action='task-toggle') }}">
+                    {{ ui.csrf() }}
+                    <input type="hidden" name="task_id" value="{{ task.id }}">
+                    <input type="hidden" name="task_action" value="{{ 'reopen' if task.completed_at else 'complete' }}">
+                    <button class="btn btn-secondary">{{ 'Reopen' if task.completed_at else 'Complete' }}</button>
+                </form>
+                {% elif task.completed_at %}
+                <span class="event-badge event-badge-ready">Complete</span>
+                {% endif %}
+            </li>
+            {% else %}
+            <li><p>No checklist tasks have been added.</p></li>
+            {% endfor %}
+        </ul>
+        {% if permissions.tasks %}
+        <details><summary>Add checklist task</summary>
+            <form class="event-action-form" method="post" action="{{ url_for('events.action', event_id=event.id, action='task-add') }}">
+                {{ ui.csrf() }}
+                <label>Task title<input name="title" maxlength="160" required></label>
+                <label>Due date and time<input name="task_due_at" type="datetime-local"></label>
+                <label>Assign to<select name="task_assignee_id">
+                    <option value="">Unassigned</option>
+                    {% if event.requester %}<option value="{{ event.requester.id }}">{{ event.requester.name }} · Organizer</option>{% endif %}
+                    {% if event.assignee and event.assignee_id != event.requester_id %}<option value="{{ event.assignee.id }}">{{ event.assignee.name }} · Coordinator</option>{% endif %}
+                </select></label>
+                <button class="btn btn-secondary">Add task</button>
+            </form>
+        </details>
+        {% endif %}
+    </section>
+    <section class="panel">
+        <h2>History</h2>
+        <ol class="event-history">
+            {% for entry in event.histories %}
+            <li>
+                <strong>{{ entry.action|replace('_', ' ')|capitalize }}</strong><br>
+                <small>{{ event_datetime(entry.created_at) }}{% if entry.actor %} · {{ entry.actor.name }}{% endif %}</small>
+                {% if entry.details %}<p>{{ entry.details }}</p>{% endif %}
+            </li>
+            {% else %}
+            <li><p>No activity yet.</p></li>
+            {% endfor %}
+        </ol>
+    </section>
+</div>
+{% endblock %}
+
