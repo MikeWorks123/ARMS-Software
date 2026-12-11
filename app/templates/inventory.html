@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "catalog_controls.html" import availability_button with context %}
 {% import "list_controls.html" as ui with context %}
-{% from "inventory_unit_controls.html" import select_unit %}
 {% block title %}Inventory | RequestHub{% endblock %}
 {% from "data_controls.html" import actions with context %}
 {% import 'custom_controls.html' as custom with context %}
@@ -10,26 +9,13 @@
 {% set can_manage = allowed('supplies') %}
 <div class="page-heading">
     <h1>Inventory</h1>
-    <div class="form-actions">
+    <div class="page-heading-actions">
         {% if can_manage %}<a class="btn btn-secondary" href="{{ url_for('inventory_units.manage') }}">Manage units</a>{% endif %}
         {{ custom.link(fields) }}
         {{ actions('inventory', can_manage) }}
+        {% if can_manage %}<a class="btn btn-primary" href="{{ url_for('admin.add_supply') }}">Add supply</a>{% endif %}
     </div>
 </div>
-{% if can_manage %}
-<section class="panel form-panel"><h2>Add office supply</h2>
-    <form method="post" action="{{ url_for('admin.add_supply') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Item name<input name="name" maxlength="180" required></label>
-        <label>SKU (optional)<input name="sku" maxlength="50"></label>
-        {{ select_unit(units, 'pcs') }}
-        <label>Additional details<textarea name="additional_details" maxlength="1000" rows="3"></textarea></label>
-        <label>Opening quantity<input type="number" name="quantity_on_hand" min="0" value="0" required></label>
-        {{ custom.inputs(fields.all_columns, prefix='new-inventory') }}
-        <div class="form-actions"><button class="btn btn-primary">Add supply</button></div>
-    </form>
-</section>
-{% endif %}
 <section class="panel"><h2>Stock levels</h2><form class="filters">{{ ui.field('search','Item name or SKU') }}{{ ui.choices('active','Status',[('1','Active'),('0','Unavailable')]) }}{{ ui.choices('stock','Stock',[('available','Available'),('low','At reorder level or below'),('out','Out of stock')]) }}{{ ui.choices('order','Sort',[('name','Name A–Z'),('name_desc','Name Z–A'),('stock','Lowest available stock')]) }}{{ custom.filters(fields) }}{{ ui.filters_end() }}</form><div class="table-scroll"><table>
     <thead><tr><th>Item</th><th>SKU</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder level</th>
         {{ custom.headers(fields) }}

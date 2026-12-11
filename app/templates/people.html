@@ -99,8 +99,10 @@
                 <h2 id="people-directory-heading">User Directory</h2>
                 <p>{{ page.total }} {{ 'user' if page.total == 1 else 'users' }}</p>
             </div>
-            {{ custom.link(fields) }}
-            {{ actions('users', true) }}
+            <div class="page-heading-actions">
+                {{ custom.link(fields) }}
+                {{ actions('users', true) }}
+            </div>
         </div>
 
         <form class="filters people-filters" method="get" aria-label="Filter the user directory">
@@ -108,9 +110,7 @@
             {{ ui.choices('department', 'Department', departments|map(attribute='id')|zip_labels(departments|map(attribute='name'))) }}
             {{ ui.choices('active', 'Status', [('1', 'Active'), ('0', 'Inactive')]) }}
             {{ custom.filters(fields) }}
-            <div class="people-filter-actions">
-                {{ ui.filters_end() }}
-            </div>
+            {{ ui.filters_end() }}
         </form>
 
         <div class="table-scroll" role="region" aria-label="User directory" tabindex="0"><table class="people-table" aria-labelledby="people-directory-heading" role="table">

@@ -44,10 +44,15 @@ class CustomColumnsTests(unittest.TestCase):
         brand = self.column(admin, "inventory", "Brand", "choice", "Finden\nOther")
         pack = self.column(admin, "inventory", "Pack size", "number")
         args = {"unit": "box", "quantity_on_hand": "20", f"custom_{brand}": "Finden", f"custom_{pack}": "12"}
-        self.assertIn(b"Pack size", admin.get("/admin/inventory").data)
-        failed = admin.post("/admin/inventory", data=args | {"name":"Invalid toner", f"custom_{pack}":"n/a"}, follow_redirects=True)
+        self.assertIn(b"Pack size", admin.get("/admin/inventory/new").data)
+        failed = admin.post("/admin/inventory/new", data=args | {"name": "Invalid toner", f"custom_{pack}": "n/a"})
+        self.assertEqual(failed.status_code, 400)
         self.assertIn(b"valid number", failed.data)
-        admin.post("/admin/inventory", data=args | {"name": "Printer toner"})
+        self.assertIn(b'value="Invalid toner"', failed.data)
+        self.assertIn(b'<option selected>Finden</option>', failed.data)
+        self.assertIn(b'value="box" selected', failed.data)
+        created = admin.post("/admin/inventory/new", data=args | {"name": "Printer toner"})
+        self.assertEqual(created.location, "/admin/inventory")
         admin.post("/admin/inventory", data=args | {"name": "Marker", f"custom_{brand}": "Other"})
         with self.app.app_context():
             self.assertEqual(InventoryItem.query.count(), 2)

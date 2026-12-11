@@ -192,8 +192,37 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.7rem 1rem;
 }
-.event-form-wide {
+.event-form-wide,
+.event-venue-field:has(+ #event-room-field[hidden]) {
     grid-column: 1 / -1;
+}
+.event-venue-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    font-size: 0.88rem;
+}
+.event-venue-advice {
+    margin: 0.4rem 0 0;
+    color: var(--rh-muted);
+}
+.event-venue-summary {
+    margin-top: 0.65rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--rh-border);
+    border-radius: var(--rh-radius);
+    background: var(--rh-surface-soft);
+    overflow-wrap: anywhere;
+}
+.event-venue-summary p {
+    margin: 0;
+}
+.event-venue-summary details {
+    margin-top: 0.35rem;
+}
+.event-venue-summary ul {
+    margin: 0.35rem 0 0;
+    padding-inline-start: 1.2rem;
 }
 .event-line {
     margin: 0.8rem 0;

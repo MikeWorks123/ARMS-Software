@@ -157,8 +157,7 @@
         <label>Status<select name="status"><option value="">All</option>
         {% for state in states %}<option value="{{ state }}" {% if request.args.get('status') == state %}selected{% endif %}>{{ state }}</option>{% endfor %}
         </select></label>
-        <button class="btn btn-secondary">Filter</button>
-        <a href="{{ url_for('event_attendance.manage', event_id=event.id) }}">Clear</a>
+        {{ ui.filters_end('secondary') }}
     </form>
     <div class="table-scroll"><table>
         <thead><tr><th scope="col">Participant</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Check-in</th><th scope="col">Actions</th></tr></thead>

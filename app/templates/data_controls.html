@@ -1,8 +1,6 @@
 {% macro actions(kind, can_import) %}
-<div class="form-actions">
-    <a class="btn btn-secondary" href="{{ url_for('data_tools.catalog_export', kind=kind,
-        search=request.args.get('search'), active=request.args.get('active'), stock=request.args.get('stock'),
-        seats=request.args.get('seats'), department=request.args.get('department'), order=request.args.get('order')) }}">Export matching CSV</a>
-    {% if can_import %}<a class="btn btn-secondary" href="{{ url_for('data_tools.imports', kind=kind) }}">Import CSV</a>{% endif %}
-</div>
+<a class="btn btn-secondary" href="{{ url_for('data_tools.catalog_export', kind=kind,
+    search=request.args.get('search'), active=request.args.get('active'), stock=request.args.get('stock'),
+    seats=request.args.get('seats'), department=request.args.get('department'), order=request.args.get('order')) }}">Export matching CSV</a>
+{% if can_import %}<a class="btn btn-secondary" href="{{ url_for('data_tools.imports', kind=kind) }}">Import CSV</a>{% endif %}
 {% endmacro %}

@@ -45,7 +45,9 @@
     const roomSelect = form.elements.venue_space_id;
     const venueOptions = JSON.parse(document.querySelector("#requesthub-venue-options").textContent);
     const roomField = document.querySelector("#event-room-field");
+    const venueSummary = form.querySelector("[data-venue-summary]");
     const venueFacts = form.querySelector("[data-venue-facts]");
+    const equipment = form.querySelector("[data-venue-equipment]");
     const resourceList = form.querySelector("[data-venue-resources]");
 
     function resourcesForVenue() {
@@ -97,7 +99,7 @@
             if (Number(form.elements.setup_minutes.value) < site.setup) form.elements.setup_minutes.value = site.setup;
             if (Number(form.elements.teardown_minutes.value) < site.teardown) form.elements.teardown_minutes.value = site.teardown;
         }
-        venueFacts.hidden = !site;
+        venueSummary.hidden = !site;
         venueFacts.textContent = site ? site.address + " · Maximum capacity " + capacity
             + (site.opens ? " · Booking hours " + site.opens + "–" + site.closes : "")
             + (site.has_spaces && !site.spaces.length ? " · No active rooms are available." : "") : "";
@@ -110,7 +112,7 @@
                 + (resource.requires_confirmation ? " · Provider confirmation required" : "");
             resourceList.append(line);
         }
-        resourceList.hidden = !resources.length;
+        equipment.hidden = !resources.length;
         updateStockPreviews();
     }
 

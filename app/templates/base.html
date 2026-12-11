@@ -17,7 +17,7 @@
 {% set groups = {
     'Event Management': ('events.', 'event_inventory.', 'event_attendance.', 'event_expense.', 'venues.'),
     'My Work': ('requests_bp.list_requests', 'requests_bp.track_request', 'requests_bp.new_request', 'operations.inbox', 'portal.messages', 'portal.alerts'),
-    'Operations': ('stock.', 'fleet.', 'finance.travel', 'finance.expenses', 'admin.inventory', 'admin.vehicles', 'requests_bp.vehicle_availability', 'desk.queue'),
+    'Operations': ('stock.', 'fleet.', 'finance.travel', 'finance.expenses', 'admin.inventory', 'admin.vehicles', 'requests_bp.vehicle_availability', 'desk.queue', 'admin.add_supply', 'admin.legacy_add_supply'),
     'Reports': ('portal.analytics', 'admin_analytics.', 'portal.audit', 'finance.budgets'),
     'Administration': ('operations.people', 'admin.employees', 'operations.rules', 'review_support.', 'data_tools.', 'desk.targets')
 } %}
@@ -34,7 +34,8 @@
     'venues.detail': 'Venue Details', 'venues.suggest': 'Suggest a Venue',
     'operations.inbox': 'Approvals', 'portal.messages': 'Messages', 'portal.alerts': 'Alerts',
     'desk.queue': 'Admin Work Queue', 'requests_bp.vehicle_availability': 'Vehicle Calendar',
-    'admin.inventory': 'Inventory', 'stock.overview': 'Stock and Purchasing', 'admin.vehicles': 'Manage Vehicles',
+    'admin.inventory': 'Inventory', 'admin.add_supply': 'Add office supply', 'admin.legacy_add_supply': 'Add office supply',
+    'stock.overview': 'Stock and Purchasing', 'admin.vehicles': 'Manage Vehicles',
     'fleet.overview': 'Fleet Dispatch', 'finance.travel_queue': 'Travel Settlements', 'portal.analytics': 'Analytics',
     'admin_analytics.dashboard': 'Admin Analytics', 'finance.budgets': 'Cost Centers and Budgets', 'portal.audit': 'Audit History',
     'operations.people': 'Users and Departments', 'admin.employees': 'Employee Directory', 'operations.rules': 'Approval Rules',

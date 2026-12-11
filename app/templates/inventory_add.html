@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "list_controls.html" import csrf %}
+{% from "inventory_unit_controls.html" import select_unit %}
+{% import "custom_controls.html" as custom with context %}
+{% block title %}Add office supply | RequestHub{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Add office supply</h1></div>
+<section class="panel form-panel" aria-label="New supply item">
+    <form method="post" action="{{ url_for('admin.add_supply') }}">
+        {{ csrf() }}
+        <label>Item name<input name="name" maxlength="180" value="{{ request.form.get('name', '') }}" required></label>
+        <label>SKU (optional)<input name="sku" maxlength="50" value="{{ request.form.get('sku', '') }}"></label>
+        {{ select_unit(units, selected_unit) }}
+        <label>Additional details<textarea name="additional_details" maxlength="1000" rows="3">{{ request.form.get('additional_details', '') }}</textarea></label>
+        <label>Opening quantity<input type="number" name="quantity_on_hand" min="0" value="{{ request.form.get('quantity_on_hand', '0') }}" required></label>
+        {{ custom.inputs(columns, prefix='new-inventory', use_submitted=true) }}
+        <div class="form-actions">
+            <button class="btn btn-primary">Add supply</button>
+            <a class="btn btn-secondary" href="{{ url_for('admin.inventory') }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

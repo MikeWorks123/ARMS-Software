@@ -84,7 +84,7 @@
 .people-directory-heading {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     flex-wrap: wrap;
     gap: 12px 20px;
     margin-bottom: 16px;
@@ -92,10 +92,6 @@
 
 .people-directory-heading p {
     margin: 5px 0 0;
-}
-
-.people-directory-heading .form-actions {
-    margin: 0;
 }
 
 .people-filters {
@@ -113,14 +109,6 @@
     flex-basis: 180px;
 }
 
-.people-filter-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding-bottom: 1px;
-}
-
-.people-filter-actions a,
 .people-close-editor {
     color: var(--blue);
 }
@@ -229,7 +217,7 @@
     }
 
     .people-filters label:first-child,
-    .people-filter-actions {
+    .people-filters .list-filter-actions {
         grid-column: 1 / -1;
     }
 

@@ -50,7 +50,11 @@ class InventoryUnitTests(unittest.TestCase):
         return self.client.post(path, data=data | overrides, follow_redirects=True)
 
     def test_options_and_details_persist_and_legacy_unit_remains(self):
-        page = self.client.get("/admin/inventory")
+        listing = self.client.get("/admin/inventory")
+        self.assertIn(b'href="/admin/inventory/new">Add supply</a>', listing.data)
+        self.assertNotIn(b'name="quantity_on_hand"', listing.data)
+        page = self.client.get("/admin/inventory/new")
+        self.assertIn(b'href="/admin/inventory">Cancel</a>', page.data)
         for label in ("Pc/s", "Box/es", "Pack/s", "Roll/s", "Unit/s", "User/s", "Gal/s", "Ltr/s",
                       "Pail/s", "Bundle/s", "Meter/s", "Ream/s", "Yard/s", "Lot/s"):
             self.assertIn(label.encode(), page.data)
@@ -75,6 +79,8 @@ class InventoryUnitTests(unittest.TestCase):
     def test_custom_unit_and_csv_compatibility(self):
         self.login(2)
         self.assertEqual(self.client.get("/admin/inventory/units").status_code, 403)
+        self.assertEqual(self.client.get("/admin/inventory/new").status_code, 403)
+        self.assertEqual(self.client.post("/admin/inventory/new").status_code, 403)
         self.login(1)
         response = self.client.post("/admin/inventory/units", data={
             "action": "create", "label": "Sheet/s",

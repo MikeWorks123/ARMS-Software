@@ -12,7 +12,7 @@ from app.services.events import record
 from app.services.access import require
 from app.services.catalog_listing import inventory_listing, vehicles_listing
 from app.services.listing import paginate, search
-from app.services.custom_fields import filter_records, form_values, save_values
+from app.services.custom_fields import definitions, filter_records, form_values, save_values
 from app.services.reports import export_requests
 from app.services.stock_service import change_stock
 from extensions import db
@@ -56,34 +56,43 @@ def employees():
 @login_required
 def inventory():
     page = paginate(inventory_listing())
-    return render_template("inventory.html", items=page.items, page=page, units=unit_choices())
+    return render_template("inventory.html", items=page.items, page=page)
 
 
-@admin.post("/inventory")
+@admin.post("/inventory", endpoint="legacy_add_supply")
+@admin.route("/inventory/new", methods=("GET", "POST"))
 @login_required
 def add_supply():
     require("supplies")
-    try:
-        form = request.form
-        raw = form.get("quantity_on_hand", "").strip()
-        item = InventoryItem(name=text_field(form.get("name"), "an item name", 180),
-                             sku=text_field(form.get("sku"), "SKU", 50, required=False).upper() or None,
-                             unit=resolve_unit(form.get("unit")),
-                             additional_details=text_field(form.get("additional_details"), "additional details", 1000, required=False) or None,
-                             quantity_on_hand=0 if raw == "0" else positive_integer(raw, "opening quantity"))
-        db.session.add(item)
-        db.session.flush()
-        save_values('inventory', item, form_values('inventory', form))
-        record("SUPPLY_ADDED", f"{item.name} #{item.id}, opening quantity {item.quantity_on_hand} {item.unit}")
-        db.session.commit()
-    except ValueError as exc:
-        flash(str(exc), "error")
-    except IntegrityError:
-        db.session.rollback()
-        flash("An item with that SKU already exists.", "error")
-    else:
-        flash("Supply item added.", "success")
-    return redirect(url_for("admin.inventory"))
+    units = unit_choices()
+    selected_unit = "pcs" if request.method == "GET" else ""
+    if request.method == "POST":
+        try:
+            form = request.form
+            selected_unit = resolve_unit(form.get("unit"), choices=units)
+            raw = form.get("quantity_on_hand", "").strip()
+            item = InventoryItem(name=text_field(form.get("name"), "an item name", 180),
+                                 sku=text_field(form.get("sku"), "SKU", 50, required=False).upper() or None,
+                                 unit=selected_unit,
+                                 additional_details=text_field(form.get("additional_details"), "additional details", 1000, required=False) or None,
+                                 quantity_on_hand=0 if raw == "0" else positive_integer(raw, "opening quantity"))
+            values = form_values("inventory", form)
+            db.session.add(item)
+            db.session.flush()
+            save_values("inventory", item, values)
+            record("SUPPLY_ADDED", f"{item.name} #{item.id}, opening quantity {item.quantity_on_hand} {item.unit}")
+            db.session.commit()
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), "error")
+        except IntegrityError:
+            db.session.rollback()
+            flash("An item with that SKU already exists.", "error")
+        else:
+            flash("Supply item added.", "success")
+            return redirect(url_for("admin.inventory"))
+    return render_template("inventory_add.html", columns=definitions("inventory"), units=units,
+                           selected_unit=selected_unit), (400 if request.method == "POST" else 200)
 
 
 @admin.post("/inventory/<int:item_id>/receive")

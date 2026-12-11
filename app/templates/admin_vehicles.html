@@ -6,7 +6,13 @@
 {% import 'custom_controls.html' as custom with context %}
 {% block content %}
 {% set fields = custom_table('vehicles', vehicles) %}
-<div class="page-heading"><h1>Manage Vehicles</h1><div class="form-actions">{{ custom.link(fields) }}{{ actions('vehicles', true) }}</div></div>
+<div class="page-heading">
+    <h1>Manage Vehicles</h1>
+    <div class="page-heading-actions">
+        {{ custom.link(fields) }}
+        {{ actions('vehicles', true) }}
+    </div>
+</div>
 <section class="panel form-panel"><h2>Add vehicle</h2>
     <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

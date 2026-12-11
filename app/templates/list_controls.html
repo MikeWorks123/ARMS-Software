@@ -23,8 +23,11 @@
         {% endfor %}</select>
 </label>
 {% endmacro %}
-{% macro filters_end() %}
-<button class="btn btn-primary">Filter</button><a href="{{ url_for(request.endpoint) }}">Clear</a>
+{% macro filters_end(button_style='primary') %}
+<div class="list-filter-actions">
+    <button class="btn btn-{{ button_style }}" type="submit">Filter</button>
+    <a class="list-filter-clear" href="{{ url_for(request.endpoint, **request.view_args) }}">Clear</a>
+</div>
 {% endmacro %}
 {% macro csrf() %}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

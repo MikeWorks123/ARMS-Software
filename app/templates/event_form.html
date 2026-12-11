@@ -67,7 +67,7 @@
         <div class="event-form-grid">
             <label class="event-form-wide">Event name<input name="name" value="{{ form.get('name', '') }}" maxlength="180" required></label>
             <label class="event-form-wide">Purpose<textarea name="purpose" rows="3" maxlength="2000" required>{{ form.get('purpose', '') }}</textarea></label>
-            <label>Venue<select name="venue_id" required>
+            <label class="event-venue-field">Venue<select name="venue_id" required>
                 <option value="">Choose a registered venue</option>
                 {% for venue in venues %}<option value="{{ venue.id }}" {% if venue.id|string == form.get('venue_id','')|string %}selected{% endif %}>{{ venue.name }} · {{ venue.kind }}</option>{% endfor %}
             </select></label>
@@ -77,11 +77,19 @@
                 <option value="{{ room.id }}" data-venue="{{ venue.id }}" {% if room.id|string == form.get('venue_space_id','')|string %}selected{% endif %}>{{ venue.name }} · {{ room.name }}</option>
                 {% endfor %}{% endfor %}
             </select></label>
-            <div class="event-form-wide event-form-note">
-                <p><a href="{{ url_for('venues.index') }}">Browse the Venue Directory</a> · <a href="{{ url_for('venues.suggest') }}">Suggest a venue</a></p>
-                {% if not venues %}<p>Ask Admin to register a venue before submitting.</p>{% endif %}
-                <p data-venue-facts hidden></p>
-                <ul data-venue-resources hidden aria-label="Items the venue can provide"></ul>
+            <div class="event-form-wide">
+                <nav class="event-venue-links" aria-label="Venue options">
+                    <a href="{{ url_for('venues.index') }}">Browse the Venue Directory</a>
+                    <a href="{{ url_for('venues.suggest') }}">Suggest a venue</a>
+                </nav>
+                {% if not venues %}<p class="event-venue-advice">Ask Admin to register a venue before submitting.</p>{% endif %}
+                <div class="event-venue-summary" data-venue-summary hidden>
+                    <p data-venue-facts aria-live="polite"></p>
+                    <details data-venue-equipment hidden>
+                        <summary>Venue-provided items</summary>
+                        <ul data-venue-resources></ul>
+                    </details>
+                </div>
             </div>
             <label>Expected attendance<input name="expected_attendance" value="{{ form.get('expected_attendance', '') }}" type="number" min="1" max="1000000" required></label>
             <label>Starts<input name="starts_at" type="datetime-local" min="{{ min_datetime }}" value="{{ form.get('starts_at', '') }}" required></label>
