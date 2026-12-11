@@ -1,97 +1,173 @@
-
 {% extends "base.html" %}
-
 {% import 'custom_controls.html' as custom with context %}
-{% block title %}Track Request | RequestHub{% endblock %}
 
-{% block page_head %}{% if item.vehicle_details %}<link rel="stylesheet" href="{{ url_for('static',filename='css/vehicle_closeout.css') }}">{% endif %}{% endblock %}
+{% block title %}{{ item.reference_no }} | RequestHub{% endblock %}
+{% block page_head %}
+{% if item.vehicle_details %}<link rel="stylesheet" href="{{ url_for('static', filename='css/vehicle_closeout.css') }}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/request_detail.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/request_detail_actions.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/request_detail_discussion.css') }}">
+{% endblock %}
+
+{% macro fact(label, value) %}
+<div class="request-fact"><dt>{{ label }}</dt><dd>{{ value or '—' }}</dd></div>
+{% endmacro %}
+
 {% block content %}
-<div class="page-heading">
-    <div>
-        <h1>{{ item.reference_no }}</h1>
-        <p>{{ item.title }}</p>
-    </div>
-    <span class="status {{ item.status|lower|replace(' ', '-') }}">
-        {{ item.status }}
-    </span>
-</div>
+<div class="request-detail">
+    <header class="request-detail-header">
+        <a class="request-back" href="{{ url_for('requests_bp.list_requests') }}" aria-label="Back to All Requests">← All Requests</a>
+        <div class="request-title-row">
+            <div>
+                <p class="request-reference">{{ item.reference_no }}</p>
+                <h1>{{ item.title }}</h1>
+            </div>
+            <span class="status {{ item.status|lower|replace(' ', '-') }}">{{ item.status }}</span>
+        </div>
+    </header>
 
-<div class="panel">
-    <h2>Request Information</h2>
-    <div class="detail-grid">
-        <div><small>Request Type</small><strong>{{ item.request_type|title }}</strong></div>
-        <div><small>Requester</small><strong>{{ item.requester.name }}</strong></div>
-        <div><small>Submitted</small><strong>{{ item.created_at.strftime('%d %b %Y') }}</strong></div>
-        <div><small>Workflow</small><strong>{{ item.workflow_status }}</strong></div>
-    </div>
-</div>
+    <section class="panel request-information" aria-label="Request information">
+        <dl class="request-facts">
+            {{ fact('Request type', item.request_type|title) }}
+            {{ fact('Requester', item.requester.name) }}
+            {{ fact('Submitted', item.created_at.strftime('%d %b %Y')) }}
+            {{ fact('Workflow', item.workflow_status) }}
+        </dl>
+    </section>
 
-<div class="panel">
-    <h2>Request details</h2>
-    {% if item.description %}<p>{{ item.description }}</p>{% endif %}
-    {% if item.vehicle_details %}
-        {% set v = item.vehicle_details %}
-        {% if v.vehicle %}<p><strong>{{ v.vehicle.vehicle_name }} · {{ v.vehicle.plate_number }}</strong></p>{% endif %}
-        <p>{{ v.destination }} · {{ v.departure_at.strftime('%d %b %Y %H:%M') }} – {{ v.return_at.strftime('%d %b %Y %H:%M') }}</p>
-        <p>{{ v.purpose }}</p><p>{{ v.passengers }} passenger(s) · {{ v.vehicle_type or 'Unspecified vehicle' }} · {{ 'Driver requested' if v.driver_required else 'No driver requested' }}</p>
-    {% elif item.travel_details %}
-        {% set t = item.travel_details %}
-        <p>{{ t.destination }} · {{ t.departure_date }} – {{ t.return_date }}</p><p>{{ t.purpose }}</p>
-        <p>{{ t.transportation or 'Transportation unspecified' }} · Estimated cost {{ t.estimated_cost }} · {{ 'Accommodation requested' if t.accommodation else 'No accommodation requested' }}</p>
-    {% elif item.supplies_details %}
-        {% set s = item.supplies_details %}
-        <p>Required {{ s.required_date }}</p><p>{{ s.justification or '' }}</p>
-        <ul>{% for line in s.items %}<li>{{ line.item_name }} · {{ line.quantity }} {{ line.unit }}</li>{% endfor %}</ul>
-    {% endif %}
-</div>
+    <nav class="request-detail-nav" aria-label="Request sections">
+        <a href="#request-details">Details</a>
+        <a href="#request-service">Service and approval</a>
+        <a href="#request-discussion">Attachments and comments</a>
+        <a href="#request-history">History</a>
+    </nav>
 
-{% if item.cost_center %}<section class="panel"><h2>Cost center</h2><p>{{ item.cost_center.code }} · {{ item.cost_center.name }} · {{ item.budget_year }}</p>{% if item.finance_required %}<p>Finance approval required for budget overrun.</p>{% endif %}</section>{% endif %}
-{% if item.travel_details and (item.status in ('Approved','Completed') or item.settlement) %}
-<section class="panel"><a class="btn btn-secondary" href="{{ url_for('finance.expenses',key=item.id) }}">Travel expenses and reimbursement</a></section>
-{% endif %}
-{% set fields = custom_table('requests',[item]) %}
-{% if fields.all_columns %}
-<section class="panel"><h2>Custom details</h2>
-    <dl>{% for column in fields.columns %}
-        <dt>{{ column.label }}</dt><dd>{{ fields['values'].get(item.id|string, {}).get(column.id) or '—' }}</dd>
-    {% endfor %}</dl>
-    {{ custom.edit_link(fields,item) }}
-</section>
-{% endif %}
-{% include "desk_ownership.html" %}
-{% include "fleet_trip.html" %}
-{% include "request_actions.html" %}
-{% include "review_request_files.html" %}
-<div class="panel">
-    <h2>Approval History</h2>
-    {% for approval in approvals %}
-    <div class="timeline-entry">
-        <div class="timeline-dot"></div>
-        <div>
-            <strong>Stage {{ approval.stage }} — {{ approval.decision }}</strong>
-            <p>{{ approval.approver_name or approval.approver_email or 'Approver' }}</p>
-            <p>{{ approval.comments or 'No comments provided.' }}</p>
-            <small>{{ approval.decided_at.strftime('%d %b %Y %H:%M') }}</small>
+    <div class="request-detail-layout">
+        <div class="request-detail-main">
+            <section class="panel" id="request-details" aria-labelledby="request-details-title">
+                <h2 id="request-details-title">Request details</h2>
+                {% if item.description %}<p class="request-description">{{ item.description }}</p>{% endif %}
+                {% if item.vehicle_details %}
+                    {% set v = item.vehicle_details %}
+                    <dl class="request-section-facts">
+                        {% if v.vehicle %}{{ fact('Vehicle', (v.vehicle.vehicle_name or 'Selected vehicle') ~ ' · ' ~ v.vehicle.plate_number) }}{% endif %}
+                        {{ fact('Destination', v.destination) }}
+                        {{ fact('Departure', fleet_schedule_time(v.departure_at)) }}
+                        {{ fact('Return', fleet_schedule_time(v.return_at)) }}
+                        {{ fact('Passengers', v.passengers|string) }}
+                        {{ fact('Vehicle type', v.vehicle_type or 'Unspecified vehicle') }}
+                        {{ fact('Driver', 'Driver requested' if v.driver_required else 'No driver requested') }}
+                        {% if v.purpose %}<div class="request-fact request-fact-wide"><dt>Purpose</dt><dd class="request-preserve-lines">{{ v.purpose }}</dd></div>{% endif %}
+                    </dl>
+                {% elif item.travel_details %}
+                    {% set t = item.travel_details %}
+                    <dl class="request-section-facts">
+                        {{ fact('Destination', t.destination) }}
+                        {{ fact('Transportation', t.transportation or 'Transportation unspecified') }}
+                        {{ fact('Departure', t.departure_date.strftime('%d %b %Y') if t.departure_date else none) }}
+                        {{ fact('Return', t.return_date.strftime('%d %b %Y') if t.return_date else none) }}
+                        {{ fact('Estimated cost', 'PHP {:,.2f}'.format(t.estimated_cost) if t.estimated_cost is not none else none) }}
+                        {{ fact('Accommodation', 'Accommodation requested' if t.accommodation else 'No accommodation requested') }}
+                        {% if t.purpose %}<div class="request-fact request-fact-wide"><dt>Purpose</dt><dd class="request-preserve-lines">{{ t.purpose }}</dd></div>{% endif %}
+                    </dl>
+                {% elif item.supplies_details %}
+                    {% set s = item.supplies_details %}
+                    <dl class="request-section-facts">
+                        {{ fact('Required date', s.required_date.strftime('%d %b %Y') if s.required_date else none) }}
+                        {% if s.justification %}<div class="request-fact request-fact-wide"><dt>Justification</dt><dd class="request-preserve-lines">{{ s.justification }}</dd></div>{% endif %}
+                    </dl>
+                    {% if s.items %}
+                    <ul class="request-supply-list" aria-label="Requested supplies">
+                        {% for line in s.items %}
+                        <li><strong>{{ line.item_name }}</strong><span>{{ line.quantity }} {{ line.unit }}</span></li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                {% elif not item.description %}
+                    <p class="request-secondary">No additional details recorded.</p>
+                {% endif %}
+            </section>
+
+            {% if item.travel_details and (item.status in ('Approved','Completed') or item.settlement) %}
+            <section class="panel request-quick-action">
+                <h2>Travel expenses</h2>
+                <a class="btn btn-secondary" href="{{ url_for('finance.expenses', key=item.id) }}">Travel expenses and reimbursement</a>
+            </section>
+            {% endif %}
+
+            {% include "request_actions.html" %}
+
+            {% set fields = custom_table('requests',[item]) %}
+            {% if fields.columns or (fields.all_columns and can_edit_custom('requests', item)) %}
+            <section class="panel">
+                <h2>Custom details</h2>
+                {% if fields.columns %}
+                <dl class="request-section-facts">
+                    {% for column in fields.columns %}
+                    {{ fact(column.label, fields['values'].get(item.id|string, {}).get(column.id) or '—') }}
+                    {% endfor %}
+                </dl>
+                {% endif %}
+                {{ custom.edit_link(fields,item) }}
+            </section>
+            {% endif %}
+        </div>
+
+        <div class="request-detail-sidebar" id="request-service">
+            {% include "desk_ownership.html" %}
+            {% include "request_approval_route.html" %}
+            {% include "fleet_trip.html" %}
+            {% if item.cost_center %}
+            <section class="panel">
+                <h2>Cost center</h2>
+                <p>{{ item.cost_center.code }} · {{ item.cost_center.name }} · {{ item.budget_year }}</p>
+                {% if item.finance_required %}<p>Finance approval required for budget overrun.</p>{% endif %}
+            </section>
+            {% endif %}
         </div>
     </div>
-    {% else %}
-    <p>Approval information will appear here when the workflow starts.</p>
-    {% endfor %}
-</div>
 
-<div class="panel">
-    <h2>Activity History</h2>
-    {% for event in history %}
-    <div class="timeline-entry">
-        <div class="timeline-dot"></div>
-        <div>
-            <strong>{{ event.action }}</strong>
-            <p>{{ event.details }}</p>
-            <small>{{ event.created_at.strftime('%d %b %Y %H:%M') }}</small>
-        </div>
+    {% include "review_request_files.html" %}
+
+    <div class="request-history-layout" id="request-history">
+        <section class="panel" aria-labelledby="request-approval-history-title">
+            <h2 id="request-approval-history-title">Approval History</h2>
+            {% if approvals %}
+            <ol class="request-history-list">
+                {% for approval in approvals %}
+                <li>
+                    <div class="request-history-entry">
+                        <strong>Stage {{ approval.stage }} — {{ approval.decision }}</strong>
+                        <small>{{ approval.decided_at.strftime('%d %b %Y %H:%M') }}</small>
+                    </div>
+                    <p class="request-secondary">{{ approval.approver_name or approval.approver_email or 'Approver' }}</p>
+                    {% if approval.comments %}<p class="request-preserve-lines">{{ approval.comments }}</p>{% endif %}
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="request-empty">Approval information will appear here when the workflow starts.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel" aria-labelledby="request-activity-history-title">
+            <h2 id="request-activity-history-title">Activity History</h2>
+            {% if history %}
+            <ol class="request-history-list">
+                {% for event in history %}
+                <li>
+                    <div class="request-history-entry">
+                        <strong>{{ event.action }}</strong>
+                        <small>{{ event.created_at.strftime('%d %b %Y %H:%M') }}</small>
+                    </div>
+                    {% if event.details %}<p class="request-preserve-lines">{{ event.details }}</p>{% endif %}
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="request-empty">No activity recorded.</p>
+            {% endif %}
+        </section>
     </div>
-    {% else %}
-    <p>No activity recorded.</p>
-    {% endfor %}
 </div>
 {% endblock %}

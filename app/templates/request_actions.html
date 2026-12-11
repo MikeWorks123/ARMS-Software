@@ -1,114 +1,149 @@
 {% import "list_controls.html" as ui with context %}
-{% macro post(action) %}{{ url_for('operations.request_action',key=item.id,action=action) }}{% endmacro %}
-{% if item.review_steps %}
-<section class="panel">
-    <h2>Approval route</h2>
-    {% for s in item.review_steps %}
-    <p>Stage {{ s.stage }} · {{ s.coverage.assignee.name if s.coverage and s.coverage.assignee else (s.email or s.duty) }} · {{ s.state }}{% if s.state=='Waiting' %} since {{ s.waiting_since|utcstamp }} UTC{% endif %}</p>
-    {% endfor %}</section>
-{% endif %}
+{% macro post(action) %}{{ url_for('operations.request_action', key=item.id, action=action) }}{% endmacro %}
+
 {% if my_step %}
-<section class="panel form-panel">
-    <h2>Your decision</h2>
-    <form method="post" action="{{ post('decide') }}">{{ ui.csrf() }}<input type="hidden" name="step_id" value="{{ my_step.id }}">
-        <label>Comments (required for rejection)<textarea name="comments">
-            </textarea>
-        </label>
-        <button class="btn btn-primary" name="decision" value="Approved">Approve</button> <button class="btn btn-secondary" name="decision" value="Rejected">Reject</button>
+<section class="panel request-operation-panel" aria-labelledby="request-decision-heading" id="request-decision">
+    <h2 id="request-decision-heading">Your decision</h2>
+    <form class="request-operation-form" method="post" action="{{ post('decide') }}">
+        {{ ui.csrf() }}
+        <input type="hidden" name="step_id" value="{{ my_step.id }}">
+        <label>Comments (required for rejection)<textarea name="comments" rows="3"></textarea></label>
+        <div class="request-operation-actions">
+            <button type="submit" class="btn btn-primary" name="decision" value="Approved">Approve</button>
+            <button type="submit" class="btn btn-secondary" name="decision" value="Rejected">Reject</button>
+        </div>
     </form>
 </section>
 {% endif %}
-{% if allowed('admin') and not item.review_steps and item.status in ('Submitted','Pending Approval') and item.workflow_status in ('Not Started','Trigger Failed') %}
-<section class="panel">
-    <form method="post" action="{{ post('start') }}">{{ ui.csrf() }}<button class="btn btn-primary">Send to local approval inbox</button>
+
+{% if allowed('admin') and not item.review_steps and item.status in ('Submitted', 'Pending Approval') and item.workflow_status in ('Not Started', 'Trigger Failed') %}
+<section class="panel request-operation-panel" aria-labelledby="request-start-heading">
+    <h2 id="request-start-heading">Start local approval</h2>
+    <form method="post" action="{{ post('start') }}">
+        {{ ui.csrf() }}
+        <button type="submit" class="btn btn-primary">Send to local approval inbox</button>
     </form>
 </section>
 {% endif %}
-{% set approved_trip = item.status=='Approved' and item.vehicle_details and item.review_steps %}
-{% if (approved_trip or item.status in ('Submitted','Pending Approval')) and (item.requester_id==current_user.id or allowed('admin')) %}
-<section class="panel form-panel">
-    <details>
-        <summary>Cancel request</summary>
-        <form method="post" action="{{ post('cancel') }}">{{ ui.csrf() }}<label>Cancellation reason<input name="reason" required>
-            </label>
-            <button class="btn btn-secondary">Cancel request and release reservation</button>
-        </form>
-    </details>
-    {% if item.vehicle_details and (approved_trip or item.workflow_status in ('Local review','Not Started')) %}
-    {% set v=item.vehicle_details %}
-    <details>
-        <summary>Reschedule trip</summary>
-        <form method="post" action="{{ post('reschedule') }}">{{ ui.csrf() }}
-            <label>Departure<input type="datetime-local" name="departure_at" value="{{ v.departure_at.strftime('%Y-%m-%dT%H:%M') }}" required>
-            </label>
-            <label>Return<input type="datetime-local" name="return_at" value="{{ v.return_at.strftime('%Y-%m-%dT%H:%M') }}" required>
-            </label>
-            <label>Passengers<input type="number" name="passengers" value="{{ v.passengers }}" min="1" required>
-            </label>
-            <label>Available vehicle<select name="vehicle_id" id="vehicle-id" data-url="{{ url_for('requests_bp.vehicle_options') }}" data-exclude="{{ item.id }}" data-selected="{{ v.vehicle_id }}" required disabled>
-                </select>
-            </label>
-            <p id="vehicle-options-status" role="status">
-            </p>
-            <label>Reason<input name="reason" required>
-            </label>
-            <button type="submit" disabled class="btn btn-primary">Save trip and restart approval</button>
-        </form>
-    </details>
-    <script defer src="{{ url_for('static',filename='js/app.js') }}">
-    </script>
-    {% endif %}</section>
-{% endif %}
-{% if (item.supplies_details and item.status in ('Approved','In Progress') and allowed('supplies')) or (item.vehicle_details and item.status == 'Approved' and allowed('fleet')) %}
-<section class="panel form-panel">
-    <h2>Handover</h2>
-    {% if item.supplies_details %}
-    <form method="post" action="{{ post('pickup') }}">{{ ui.csrf() }}<input type="hidden" name="version" value="{{ item.handovers|length }}">
-        <label>Supply line<select name="line_id" required>
+
+{% set can_pick_up = item.supplies_details and item.status in ('Approved', 'In Progress') and allowed('supplies') %}
+{% set can_check_out = item.vehicle_details and item.status == 'Approved' and allowed('fleet') %}
+{% if can_pick_up or can_check_out %}
+<section class="panel request-operation-panel" aria-labelledby="request-handover-heading" id="request-handover">
+    <h2 id="request-handover-heading">{{ 'Supply pickup' if can_pick_up else 'Vehicle checkout' }}</h2>
+    {% if can_pick_up %}
+    <form class="request-operation-form" method="post" action="{{ post('pickup') }}">
+        {{ ui.csrf() }}
+        <input type="hidden" name="version" value="{{ item.handovers|length }}">
+        <label>Supply line
+            <select name="line_id" required>
                 {% for line in item.supplies_details.items %}
-                {% set collected=item.handovers|selectattr('kind','equalto','Pickup')|selectattr('line_id','equalto',line.id)|sum(attribute='quantity') %}
-                {% if line.quantity>collected %}
-                <option value="{{ line.id }}">{{ line.item_name }} · {{ line.quantity-collected }} {{ line.unit }} remaining</option>
+                {% set collected = item.handovers|selectattr('kind', 'equalto', 'Pickup')|selectattr('line_id', 'equalto', line.id)|sum(attribute='quantity') %}
+                {% if line.quantity > collected %}
+                <option value="{{ line.id }}">{{ line.item_name }} · {{ line.quantity - collected }} {{ line.unit }} remaining</option>
                 {% endif %}
-                {% endfor %}</select>
+                {% endfor %}
+            </select>
         </label>
-        <label>Quantity collected<input type="number" min="1" name="quantity" required>
-        </label>
-        <label>Collected by<input name="person" required>
-        </label>
-        <button class="btn btn-primary">Record pickup</button>
+        <div class="request-operation-fields">
+            <label>Quantity collected<input type="number" min="1" name="quantity" required></label>
+            <label>Collected by<input name="person" required></label>
+        </div>
+        <div class="request-operation-actions"><button type="submit" class="btn btn-primary">Record pickup</button></div>
     </form>
+    {% elif item.vehicle_details.driver_required and not item.driver_dispatch %}
+    <p class="request-operation-notice">Assign a roster driver before checkout. <a href="#dispatch-title">Go to driver assignment</a></p>
     {% else %}
-    {% if item.vehicle_details.driver_required and not item.driver_dispatch %}
-    <p>Assign a roster driver before checkout.</p>
-    {% else %}
-    <form method="post" action="{{ post('checkout') }}">{{ ui.csrf() }}<input type="hidden" name="version" value="{{ item.handovers|length }}">
+    <form class="request-operation-form" method="post" action="{{ post('checkout') }}">
+        {{ ui.csrf() }}
+        <input type="hidden" name="version" value="{{ item.handovers|length }}">
         {% if item.driver_dispatch %}
-        <p>Assigned driver {{ item.driver_dispatch.driver.name }}</p>
+        <p>Assigned driver <strong>{{ item.driver_dispatch.driver.name }}</strong></p>
         <input type="hidden" name="person" value="{{ item.driver_dispatch.driver.name }}">
         {% else %}
         <label>Driver name<input name="person" required></label>
         {% endif %}
-        <label>Odometer (km)<input type="number" name="mileage" min="0" required>
-        </label>
-        <label>Vehicle condition<input name="condition" required>
-        </label>
-        <button class="btn btn-primary">Record checkout</button>
+        <div class="request-operation-fields">
+            <label>Odometer (km)<input type="number" name="mileage" min="0" required></label>
+            <label>Vehicle condition<input name="condition" required></label>
+        </div>
+        <div class="request-operation-actions"><button type="submit" class="btn btn-primary">Record checkout</button></div>
     </form>
     {% endif %}
-    {% endif %}</section>
+</section>
 {% endif %}
+
 {% if item.vehicle_details and item.status == 'In Progress' and allowed('admin') %}
 {% include "vehicle_closeout_form.html" %}
 {% endif %}
 {% if item.vehicle_details and item.vehicle_closeout %}
 {% include "vehicle_closeout_summary.html" %}
 {% endif %}
-{% if item.handovers %}
-<section class="panel">
-    <h2>Handover records</h2>
-    {% for h in item.handovers if h.kind != 'Return' or not item.vehicle_closeout %}
-    <p>{{ h.kind }} · {{ h.person }} · {% if h.line %}{{ h.line.item_name }} · {{ h.quantity }} {{ h.line.unit }}{% else %}{{ h.mileage }} km · {{ h.condition }}{% endif %} · {{ h.occurred_at|utcstamp }} UTC · Recorded by {{ h.actor.name }}</p>
-    {% endfor %}</section>
+
+{% set approved_trip = item.status == 'Approved' and item.vehicle_details and item.review_steps %}
+{% if (approved_trip or item.status in ('Submitted', 'Pending Approval')) and (item.requester_id == current_user.id or allowed('admin')) %}
+<section class="panel request-operation-panel" aria-labelledby="request-change-heading" id="request-changes">
+    <h2 id="request-change-heading">Change this request</h2>
+    {% if item.vehicle_details and (approved_trip or item.workflow_status in ('Local review', 'Not Started')) %}
+    {% set vehicle = item.vehicle_details %}
+    <details class="request-operation-disclosure">
+        <summary>Reschedule trip</summary>
+        <form class="request-operation-form" method="post" action="{{ post('reschedule') }}">
+            {{ ui.csrf() }}
+            <div class="request-operation-fields">
+                <label>Departure<input type="datetime-local" name="departure_at" value="{{ vehicle.departure_at.strftime('%Y-%m-%dT%H:%M') }}" required></label>
+                <label>Return<input type="datetime-local" name="return_at" value="{{ vehicle.return_at.strftime('%Y-%m-%dT%H:%M') }}" required></label>
+                <label>Passengers<input type="number" name="passengers" value="{{ vehicle.passengers }}" min="1" required></label>
+                <label>Available vehicle
+                    <select name="vehicle_id" id="vehicle-id" data-url="{{ url_for('requests_bp.vehicle_options') }}"
+                            data-exclude="{{ item.id }}" data-selected="{{ vehicle.vehicle_id }}" aria-describedby="vehicle-options-status" required disabled>
+                        <option value="">Choose a vehicle</option>
+                    </select>
+                </label>
+            </div>
+            <p id="vehicle-options-status" class="request-field-status" role="status"></p>
+            <label>Reason<input name="reason" required></label>
+            <div class="request-operation-actions">
+                <button type="submit" disabled class="btn btn-primary">Save trip and restart approval</button>
+            </div>
+        </form>
+    </details>
+    <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% endif %}
+    <details class="request-operation-disclosure">
+        <summary>Cancel request</summary>
+        <form class="request-operation-form" method="post" action="{{ post('cancel') }}">
+            {{ ui.csrf() }}
+            <label>Cancellation reason<input name="reason" required></label>
+            <div class="request-operation-actions">
+                <button type="submit" class="btn btn-secondary">Cancel request and release reservation</button>
+            </div>
+        </form>
+    </details>
+</section>
 {% endif %}
+
 {% include "stock_request_actions.html" %}
+
+{% set recorded_handovers = (item.handovers|rejectattr('kind', 'equalto', 'Return')|list) if item.vehicle_closeout else item.handovers %}
+{% if recorded_handovers %}
+<section class="panel request-operation-panel" aria-labelledby="request-handover-records-heading">
+    <h2 id="request-handover-records-heading">Handover records</h2>
+    <ul class="request-action-list">
+        {% for handover in recorded_handovers %}
+        <li>
+            <div>
+                <strong>{{ handover.kind }} · {{ handover.person }}</strong>
+                {% if handover.line %}
+                <p>{{ handover.line.item_name }} · {{ handover.quantity }} {{ handover.line.unit }}</p>
+                {% else %}
+                <p>{{ handover.mileage }} km · {{ handover.condition }}</p>
+                {% endif %}
+                <small>Recorded by {{ handover.actor.name }}</small>
+            </div>
+            <small>{{ handover.occurred_at|utcstamp }} UTC</small>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}

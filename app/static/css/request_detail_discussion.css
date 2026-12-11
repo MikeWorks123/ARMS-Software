@@ -1,0 +1,114 @@
+#request-discussion {
+    scroll-margin-top: 5rem;
+}
+
+.request-discussion-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.2rem;
+}
+
+.request-discussion-column {
+    min-inline-size: 0;
+}
+
+.request-discussion-column + .request-discussion-column {
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--rh-border);
+}
+
+.request-discussion-column h3 {
+    margin: 0 0 .65rem;
+    color: var(--rh-text);
+    font-size: .95rem;
+}
+
+.request-discussion-files,
+.request-discussion-thread {
+    display: grid;
+    gap: .45rem;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.request-discussion-files li,
+.request-discussion-comment {
+    min-inline-size: 0;
+    padding: .6rem .75rem;
+    background: var(--rh-surface-soft);
+    border: 1px solid var(--rh-border);
+    border-radius: .55rem;
+    overflow-wrap: anywhere;
+}
+
+.request-discussion-files li {
+    display: grid;
+    gap: .12rem;
+}
+
+.request-discussion-files a {
+    font-weight: 600;
+}
+
+.request-discussion-column time,
+.request-discussion-form p {
+    color: var(--rh-muted);
+    font-size: .8rem;
+}
+
+.request-discussion-comment header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .12rem .75rem;
+}
+
+.request-discussion-comment p {
+    margin: .35rem 0 0;
+    color: var(--rh-text);
+}
+
+.request-discussion-empty {
+    margin: 0;
+    color: var(--rh-muted);
+}
+
+.request-discussion-form {
+    display: grid;
+    justify-items: start;
+    gap: .42rem;
+    min-inline-size: 0;
+    margin-block-start: .9rem;
+}
+
+.request-discussion-form label {
+    color: var(--rh-text);
+    font-weight: 600;
+}
+
+.request-discussion-form :is(input[type="file"], textarea) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+}
+
+.request-discussion-form p {
+    margin: 0 0 .2rem;
+}
+
+@media (min-width: 950px) {
+    .request-discussion-grid {
+        grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    }
+
+    .request-discussion-column + .request-discussion-column {
+        padding-block-start: 0;
+        padding-inline-start: 1.2rem;
+        border-block-start: 0;
+        border-inline-start: 1px solid var(--rh-border);
+    }
+}

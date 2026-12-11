@@ -1,0 +1,20 @@
+{% if item.review_steps %}
+<section class="panel request-approval-route" aria-labelledby="request-approval-route-heading">
+    <h2 id="request-approval-route-heading">Approval route</h2>
+    <ol class="request-action-list">
+        {% for step in item.review_steps %}
+        {% set assignee = step.coverage.assignee.name if step.coverage and step.coverage.assignee else (step.email or step.duty) %}
+        <li>
+            <div>
+                <strong>Stage {{ step.stage }}</strong>
+                <p>{{ assignee }}</p>
+                {% if step.state == 'Waiting' and step.waiting_since %}
+                <small>Waiting since {{ step.waiting_since|utcstamp }} UTC</small>
+                {% endif %}
+            </div>
+            <span class="status {{ 'pending' if step.state == 'Waiting' else step.state|lower }}">{{ step.state }}</span>
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+{% endif %}
